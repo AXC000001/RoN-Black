@@ -32,17 +32,17 @@ namespace RoNBlack
         return std::filesystem::path(ruta).parent_path().parent_path();
     }
 
-    // SWAT Unleashed (RonCommandNative) también cambia el comportamiento de los SWAT.
-    // Si está activo, se apagan nuestras funciones de SWAT para no pelear por las mismas decisiones.
-    auto swat_unleashed_activo(const std::filesystem::path& mods) -> bool
+    // ¿Otro mod de UE4SS está instalado y activo? (enabled.txt en su carpeta, o "Nombre : 1" en mods.txt)
+    auto mod_activo(const std::filesystem::path& mods, const char* nombre) -> bool
     {
-        if (!std::filesystem::exists(mods / "RonCommandNative")) return false;
-        if (std::filesystem::exists(mods / "RonCommandNative" / "enabled.txt")) return true;
+        if (!std::filesystem::exists(mods / nombre)) return false;
+        if (std::filesystem::exists(mods / nombre / "enabled.txt")) return true;
         std::ifstream f(mods / "mods.txt");
         std::string linea;
+        const std::string_view buscado{nombre};
         while (std::getline(f, linea))
         {
-            if (linea.rfind("RonCommandNative", 0) != 0) continue;
+            if (linea.rfind(buscado, 0) != 0) continue;
             auto dos = linea.find(':');
             return dos != std::string::npos && linea.find('1', dos) != std::string::npos;
         }
@@ -61,28 +61,30 @@ namespace RoNBlack
         RoNBlackPlus()
         {
             ModName = STR("RoNBlackPlus");
-            ModVersion = STR("0.2.0");
+            ModVersion = STR("0.2.1");
             ModDescription = STR("RoN Black Plus - SWAT and suspect AI improvements");
             ModAuthors = STR("AXC000001");
 
-            Log::traza("constructor: inicio");
             auto carpeta = carpeta_mod();
             auto c = Config::cargar(carpeta / "config.ini");
 
-            if (c.activo && swat_unleashed_activo(carpeta.parent_path()))
+            const auto mods = carpeta.parent_path();
+
+            // SWAT Unleashed (RonCommandNative) también cambia el comportamiento de los SWAT:
+            // si está activo, se apagan nuestras funciones de SWAT para no pelear por las mismas decisiones.
+            if (c.activo && mod_activo(mods, "RonCommandNative"))
             {
                 Log::aviso(STR("SWAT Unleashed esta activo: se desactivan las funciones de SWAT de RoN Black Plus para evitar conflictos."));
                 c.recargaActiva = c.principalActivo = c.reaccionActiva = c.rehenesActivo = c.puntoActivo = false;
             }
+
             establecer_config(c);
 
             Log::info(STR("v{} cargado. Arrestos: {}"), ModVersion, to_wstring(nombre_modo(c.arrestos)));
-            Log::traza("constructor: fin");
         }
 
         auto on_unreal_init() -> void override
         {
-            Log::traza("on_unreal_init: inicio");
             if (!config().activo)
             {
                 Log::info(STR("Desactivado en config.ini."));
@@ -91,7 +93,6 @@ namespace RoNBlack
 
             for (auto& f : registrar_funciones())
             {
-                Log::traza("funcion: preparar");
                 if (!f->activa_en_config())
                 {
                     Log::info(STR("{}: apagada en config.ini"), f->nombre());
@@ -106,7 +107,6 @@ namespace RoNBlack
                 m_funciones.push_back(std::move(f));
             }
 
-            Log::traza("registrando hooks");
             Hook::RegisterLoadMapPostCallback(
                 [this](auto&, auto*, auto&, auto, auto*, auto&) {
                     Escuadra::reiniciar();
@@ -117,8 +117,6 @@ namespace RoNBlack
             // Hilo del juego, una vez por frame.
             Hook::RegisterEngineTickPostCallback(
                 [this](auto&, UEngine*, float dt, bool idle) {
-                    static bool primero = true;
-                    if (primero) { primero = false; Log::traza("primer tick"); }
                     if (idle || m_funciones.empty()) return;
                     m_acumulado += dt;
                     if (m_acumulado >= kPaso)
@@ -133,7 +131,6 @@ namespace RoNBlack
                 {false, false, STR("RoNBlackPlus"), STR("Tick")});
 
             m_listo = true;
-            Log::traza("on_unreal_init: fin");
         }
 
     private:

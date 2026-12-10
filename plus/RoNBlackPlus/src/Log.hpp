@@ -33,10 +33,3 @@ namespace RoNBlack::Log
             RC::Output::send<RC::LogLevel::Verbose>(RC::StringType(STR("[RoNBlackPlus] ")) + RC::StringType(fmt) + STR("\n"), std::forward<A>(a)...);
     }
 } // namespace RoNBlack::Log
-
-namespace RoNBlack::Log
-{
-    // Traza de arranque en Mods\RoNBlackPlus\traza.txt, escrita y vaciada línea a línea
-    // (sirve aunque el juego se cuelgue). Solo para diagnóstico.
-    auto traza(const char* paso) -> void;
-} // namespace RoNBlack::Log

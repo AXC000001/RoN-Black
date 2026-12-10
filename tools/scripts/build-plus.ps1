@@ -20,3 +20,21 @@ New-Item -ItemType Directory -Force "$out\dlls" | Out-Null
 Copy-Item $dll.FullName "$out\dlls\main.dll" -Force
 Set-Content "$out\enabled.txt" '' -NoNewline
 Write-Host "Listo: $out" -ForegroundColor Green
+
+# Paquete para publicar: dist\RoN-Black-Plus-<versión>.zip con la ruta desde ReadyOrNot\, así sirve igual
+# para instalar con Mod Organizer 2 (plugin de Ready or Not) que copiándolo a mano en <juego>\ReadyOrNot\.
+$version = [regex]::Match((Get-Content "$raiz\plus\RoNBlackPlus\src\dllmain.cpp" -Raw), 'ModVersion = STR\("([^"]+)"\)').Groups[1].Value
+if (-not $version) { throw 'No se encontró ModVersion en dllmain.cpp' }
+$tmp = "$raiz\release\paquete-plus"
+Remove-Item $tmp -Recurse -Force -ErrorAction SilentlyContinue
+$dest = "$tmp\Binaries\Win64\ue4ss\Mods\RoNBlackPlus"
+New-Item -ItemType Directory -Force "$dest\dlls" | Out-Null
+Copy-Item "$out\dlls\main.dll" "$dest\dlls\main.dll"
+Copy-Item "$out\enabled.txt" "$dest\enabled.txt"
+Copy-Item "$raiz\plus\RoNBlackPlus\config.ini" "$dest\config.ini"
+New-Item -ItemType Directory -Force "$raiz\dist" | Out-Null
+$zip = "$raiz\dist\RoN-Black-Plus-$version.zip"
+Remove-Item $zip -Force -ErrorAction SilentlyContinue
+Compress-Archive -Path "$tmp\Binaries" -DestinationPath $zip
+Remove-Item $tmp -Recurse -Force
+Write-Host "Paquete: $zip" -ForegroundColor Green

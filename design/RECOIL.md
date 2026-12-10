@@ -1,6 +1,6 @@
 # RoN Recoil (mod aparte, futuro)
 
-Estado: **planeado, sin empezar.** Primero se termina RoN Black; después se hace este mod.
+Estado: **hecho y funcionando, como proyecto aparte.** Este archivo queda como el plan original.
 
 ## Idea
 
