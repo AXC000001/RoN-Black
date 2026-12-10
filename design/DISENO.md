@@ -222,4 +222,4 @@ Valores de los añadidos que entraron:
 
 Referencia vista (no copiada): SWAT Unleashed solo reacciona estando quieto (girar, agacharse, aviso por radio) y se cubre solo por orden.
 
-**Mod aparte (futuro):** RoN Recoil.
+**Mod aparte (futuro):** RoN Recoil, ver `design/RECOIL.md`.
