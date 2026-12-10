@@ -1,0 +1,204 @@
+{
+  "ini": {
+    "all": {
+      "SwatHealth": "250.0",
+      "SwatTrackLastKnownPositionTime": "12.0",
+      "SuspectTrackLastKnownPositionTime": "*0.5",
+      "SuspectAccuracyLostPerMeterSecond": "*1.5",
+      "BombTimer": "*1.25",
+      "ASTimeBeforeTargetingFirstCivilian": "*1.25",
+      "ASTimeBetweenTargetingCivilians": "*1.25",
+      "KickDoorMorale.Damage": "*1.25",
+      "C2DetonateMorale.Damage": "*1.25",
+      "BreachingShotgunMorale.Damage": "*1.25",
+      "BatteringRamMorale.Damage": "*1.25",
+      "SuspectSuppressingFirechance": "0.95",
+      "PerpetualCoverFireTime": "25.0"
+    },
+    "Casual": {
+      "PlayerHealth": "210.0",
+      "DamageCap": "65.0",
+      "Bandages": "-1",
+      "SwatSightStimulusReactionTime": "0.07",
+      "SwatAccuracy": "2.4",
+      "SWATRequiredTimeSpentOnTarget": "0.03",
+      "SuspectSoundStimulusReactionTime": "0.2",
+      "SuspectGlobalFlankCooldown": "(X=18.0,Y=24.0)"
+    },
+    "Standard": {
+      "PlayerHealth": "210.0",
+      "DamageCap": "100.0",
+      "Bandages": "6",
+      "SwatSightStimulusReactionTime": "0.07",
+      "SwatAccuracy": "2.7",
+      "SWATRequiredTimeSpentOnTarget": "0.04",
+      "SuspectSoundStimulusReactionTime": "0.15",
+      "SuspectGlobalFlankCooldown": "(X=10.0,Y=15.0)"
+    },
+    "Hard": {
+      "PlayerHealth": "200.0",
+      "DamageCap": "120.0",
+      "Bandages": "4",
+      "SwatSightStimulusReactionTime": "0.08",
+      "SwatAccuracy": "3.0",
+      "SWATRequiredTimeSpentOnTarget": "0.04",
+      "SuspectSoundStimulusReactionTime": "0.12",
+      "SuspectGlobalFlankCooldown": "(X=8.0,Y=12.0)"
+    }
+  },
+  "difficulties": {
+    "Casual": {
+      "file": "RoNBlack1CasualDifficulty.ini",
+      "DifficultyGameplayTag": "Difficulty.RoNBlack1Casual",
+      "DifficultyNameKey": "CASUAL+",
+      "DifficultySubtextKey": "RoN Black - smarter AI, forgiving damage.",
+      "DifficultyDescriptionKey": "More health, low damage per hit and unlimited bandages. Learn how the new AI fights.",
+      "DifficultyFlavorKey": "Learn the new AI.",
+      "DifficultyBackground": "\"/Game/ReadyOrNot/UI/Menu/Difficulty/RoN_UI_Difficulty_Easy.RoN_UI_Difficulty_Easy\"",
+      "StackupLevel": "Default"
+    },
+    "Standard": {
+      "file": "RoNBlack2StandardDifficulty.ini",
+      "DifficultyGameplayTag": "Difficulty.RoNBlack2Standard",
+      "DifficultyNameKey": "STANDARD+",
+      "DifficultySubtextKey": "RoN Black - smarter AI, balanced damage.",
+      "DifficultyDescriptionKey": "The intended experience: suspects with per-map personalities, tactical cover and a sharper SWAT team.",
+      "DifficultyFlavorKey": "Every map, a different enemy.",
+      "DifficultyBackground": "\"/Game/ReadyOrNot/UI/Menu/Difficulty/RoN_UI_Difficulty_Medium.RoN_UI_Difficulty_Medium\"",
+      "StackupLevel": "Default"
+    },
+    "Hard": {
+      "file": "RoNBlack3HardDifficulty.ini",
+      "DifficultyGameplayTag": "Difficulty.RoNBlack3Hard",
+      "DifficultyNameKey": "HARD+",
+      "DifficultySubtextKey": "RoN Black - smarter AI, punishing damage.",
+      "DifficultyDescriptionKey": "Two rifle hits drop you and bandages are scarce.",
+      "DifficultyFlavorKey": "No second chances.",
+      "DifficultyBackground": "\"/Game/ReadyOrNot/UI/Menu/Difficulty/RoN_UI_Difficulty_Hard.RoN_UI_Difficulty_Hard\"",
+      "StackupLevel": "Default"
+    }
+  },
+  "profiles": {
+    "Improvisados": {
+      "SuspectMinMorale": 0.45,
+      "SuspectStartingStress": 0.5,
+      "SuicideChance": 0.02,
+      "ChanceToSurrenderWithItem": 0.15,
+      "SuspectAccuracy": 4.0,
+      "SuspectFleeChance": 0.7
+    },
+    "Criminales": {
+      "SuspectMinMorale": 0.65,
+      "SuspectStartingStress": 0.3,
+      "SuicideChance": 0.08,
+      "ChanceToSurrenderWithItem": 0.12,
+      "SuspectAccuracy": 3.4,
+      "SuspectFleeChance": 0.5
+    },
+    "Profesionales": {
+      "SuspectMinMorale": 0.85,
+      "SuspectStartingStress": 0.2,
+      "SuicideChance": 0.05,
+      "ChanceToSurrenderWithItem": 0.05,
+      "SuspectAccuracy": 2.6,
+      "SuspectFleeChance": 0.3
+    },
+    "Fanaticos": {
+      "SuspectMinMorale": 0.9,
+      "SuspectStartingStress": 1.2,
+      "SuicideChance": 0.35,
+      "ChanceToSurrenderWithItem": 0.25,
+      "SuspectAccuracy": 3.2,
+      "SuspectFleeChance": 0.05
+    }
+  },
+  "profileOffset": {
+    "SuspectAccuracy": {
+      "Casual": 0.5,
+      "Hard": -0.5
+    }
+  },
+  "maps": {
+    "Improvisados": [
+      "Gas",
+      "FastFood",
+      "Coyote",
+      "Dealer",
+      "Meth_Apartments"
+    ],
+    "Criminales": [
+      "Hotel",
+      "Club",
+      "Meth",
+      "Hospital",
+      "Pier",
+      "Bank",
+      "WetMarket",
+      "Lantern",
+      "Throttle",
+      "Dorms"
+    ],
+    "Profesionales": [
+      "Port",
+      "Penthouse",
+      "Tower",
+      "DataCenter",
+      "Agency",
+      "Rig",
+      "Island",
+      "Boat",
+      "Narcos",
+      "Lawmaker"
+    ],
+    "Fanaticos": [
+      "Ridgeline",
+      "Valley",
+      "Sins",
+      "Farm",
+      "Campus",
+      "Beachfront",
+      "Streamer"
+    ]
+  },
+  "assets": {
+    "ReadyOrNot/Content/Blueprints/Characters/AI/BP_SWAT_GOAP_Controller": {
+      "Hearing Config": {
+        "HearingRange": 3000.0,
+        "LoSHearingRange": 3000.0
+      },
+      "Sight Config": {
+        "SightRadius": 5000.0,
+        "LoseSightRadius": 5500.0
+      }
+    },
+    "ReadyOrNot/Content/Blueprints/AI/ActionPresets/AP_Cover_Precombat": {
+      "": {
+        "Action/Weight": 4.0,
+        "Action/CommitTime": 12.0,
+        "Action/Considerations/1/Weight": "*0.6",
+        "Action/Considerations/2/Weight": "*0.6",
+        "Action/Considerations/3/Weight": "*0.6",
+        "Action/Considerations/4/Weight": "*0.6"
+      }
+    },
+    "ReadyOrNot/Content/Blueprints/AI/ActionPresets/AP_Fallback_to_Cover": {
+      "": {
+        "Action/Weight": 3.0
+      }
+    },
+    "ReadyOrNot/Content/Blueprints/Items/ArmorSuspects/SuspectExplosiveVest": {
+      "": {
+        "bShouldExplodeOnHit": true,
+        "ExplosionDamageDelay": 0.7
+      }
+    },
+    "ReadyOrNot/Content/Blueprints/Characters/AI/CyberneticsSwat_V2": {
+      "": {
+        "FocusTurnSpeed": 9.0,
+        "TurnDegreesPerSecond": 90.0,
+        "ActorRotationInterpStandingSpeed": 7.5,
+        "ActorRotationInterpMovingSpeed": 9.0
+      }
+    }
+  }
+}

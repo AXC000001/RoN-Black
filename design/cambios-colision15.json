@@ -1,0 +1,8 @@
+{
+  "assets": {
+    "ReadyOrNot/Content/Blueprints/Characters/AI/CyberneticsSwat_V2": {
+      "CollisionCylinder": { "CapsuleRadius": 15.0 },
+      "": { "FocusTurnSpeed": 9.0, "TurnDegreesPerSecond": 90.0, "ActorRotationInterpStandingSpeed": 7.5, "ActorRotationInterpMovingSpeed": 9.0 }
+    }
+  }
+}

@@ -1,0 +1,29 @@
+# --- Mods de terceros: nunca al repositorio ---
+*.rar
+*.zip
+SWATUnleashedMod098/
+work/mod_original/
+work/bundle/
+work/bundle_raw/
+dist/
+release/
+
+# --- Archivos del juego extraídos (copyright de VOID Interactive; se regeneran con los scripts) ---
+work/
+
+# --- Herramientas de terceros (se vuelven a descargar; ver SETUP.md) ---
+tools/repak/
+tools/UAssetGUI/
+tools/UE4SS/
+
+# --- Compilación (RoN Black Plus en C++, cuando llegue) ---
+build/
+out/
+*.pdb
+*.obj
+.vs/
+
+# --- Port del mod 1358 (contiene valores de ArmedArmy): solo local ---
+tools/scripts/port.ps1
+tools/scripts/port-standalone.ps1
+tools/scripts/try-old-mappings.ps1
