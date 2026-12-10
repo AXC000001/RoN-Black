@@ -15,6 +15,9 @@ work/
 tools/repak/
 tools/UAssetGUI/
 tools/UE4SS/
+tools/RE-UE4SS/
+tools/rust/
+tools/tmp/
 
 # --- Compilación (RoN Black Plus en C++, cuando llegue) ---
 build/
