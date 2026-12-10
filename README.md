@@ -1,5 +1,9 @@
 # RoN Black
 
+![RoN Black](media/portada.png)
+
+**Download:** [Nexus Mods](https://www.nexusmods.com/readyornot/mods/9651)
+
 AI and difficulty overhaul for **Ready or Not**, built from the game's vanilla files with its own tooling. The core is pak-only (no UE4SS); the optional **RoN Black Plus** module adds smarter SWAT behaviour through UE4SS.
 
 *Español más abajo.*
@@ -69,6 +73,8 @@ GPL-3.0. Ready or Not and its assets belong to VOID Interactive.
 ---
 
 ## Español
+
+**Descarga:** [Nexus Mods](https://www.nexusmods.com/readyornot/mods/9651)
 
 Rediseño de IA y dificultad para **Ready or Not**, hecho desde los archivos vanilla del juego con herramientas propias. Solo paks: no necesita UE4SS.
 
