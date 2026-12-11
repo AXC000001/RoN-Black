@@ -138,7 +138,7 @@ Optional: `pakchunk9999-Mods_RoNBlack_ColisionSWAT15_P.pak`.
 
 ## Build from source
 
-See [`SETUP.md`](SETUP.md). Game files are not included in this repository; the build script reads them from your own copy of the game.
+See [`SETUP.md`](SETUP.md) to set up the tools and [`MODDING.md`](MODDING.md) to change values, assets or Plus features. Game files are not included in this repository; the build script reads them from your own copy of the game.
 
 The full design, with every value and the reason behind it, is in [`design/DISENO.md`](design/DISENO.md) (Spanish). All values live in [`design/cambios.json`](design/cambios.json).
 
@@ -203,6 +203,6 @@ The full design, with every value and the reason behind it, is in [`design/DISEN
 - Hecho para la build de Steam 27084019. Funciona con RoN Black Recoil. No probado en multijugador.
 - No lo combines con otros rediseños de IA.
 
-El diseño completo, con cada valor y su razón, está en [`design/DISENO.md`](design/DISENO.md).
+El diseño completo, con cada valor y su razón, está en [`design/DISENO.md`](design/DISENO.md). Para modificar el mod, ver [`MODDING.md`](MODDING.md).
 
 </details>
