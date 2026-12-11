@@ -3,6 +3,7 @@
 #include <cmath>
 #include <cstring>
 #include <string>
+#include <unordered_map>
 
 #include <Unreal/UObjectGlobals.hpp>
 
@@ -13,12 +14,63 @@ namespace RoNBlack::Juego
 {
     namespace
     {
-        auto buscar(UStruct* s, StringViewType nombre) -> FProperty*
+        // ---- Cachés: el juego se consulta por nombre muchas veces por segundo ----
+        // Texto -> FName, una sola vez por nombre (crear un FName busca en la tabla global de nombres).
+        struct HashTexto
+        {
+            using is_transparent = void;
+            auto operator()(StringViewType s) const -> std::size_t { return std::hash<StringViewType>{}(s); }
+        };
+        std::unordered_map<StringType, FName, HashTexto, std::equal_to<>> g_nombres;
+
+        auto nombre_f(StringViewType s) -> FName
+        {
+            if (auto it = g_nombres.find(s); it != g_nombres.end()) return it->second;
+            const StringType copia{s};
+            return g_nombres.emplace(copia, FName(copia.c_str(), FNAME_Add)).first->second;
+        }
+
+        // Funciones y propiedades ya encontradas, por clase. La clase se guarda como referencia débil: si el juego
+        // la descarga y otra ocupa su dirección, la referencia deja de coincidir y se vuelve a buscar.
+        template<typename T>
+        struct PorClase
+        {
+            FWeakObjectPtr clase;
+            std::vector<std::pair<FName, T>> lista;
+        };
+        std::unordered_map<UStruct*, PorClase<FWeakObjectPtr>> g_funciones;
+        std::unordered_map<UStruct*, PorClase<FProperty*>> g_propiedades;
+
+        template<typename T>
+        auto entrada(std::unordered_map<UStruct*, PorClase<T>>& cache, UStruct* clase) -> PorClase<T>&
+        {
+            auto& e = cache[clase];
+            if (e.clase.Get() != clase)
+            {
+                e.clase = FWeakObjectPtr(clase);
+                e.lista.clear();
+            }
+            return e;
+        }
+
+        auto buscar(UStruct* s, FName nombre) -> FProperty*
         {
             for (UStruct* actual = s; actual; actual = actual->GetSuperStruct())
                 for (FProperty* p : actual->ForEachProperty())
-                    if (p->GetName() == nombre) return p;
+                    if (p->GetFName() == nombre) return p;
             return nullptr;
+        }
+
+        auto buscar(UStruct* s, StringViewType nombre) -> FProperty*
+        {
+            if (!s) return nullptr;
+            const FName n = nombre_f(nombre);
+            auto& e = entrada(g_propiedades, s);
+            for (auto& [clave, p] : e.lista)
+                if (clave == n) return p;
+            FProperty* p = buscar(s, n);
+            e.lista.emplace_back(n, p); // también se recuerda "no existe"
+            return p;
         }
 
         auto struct_de(FProperty* p) -> UStruct*
@@ -79,7 +131,7 @@ namespace RoNBlack::Juego
         for (FProperty* p : m_fn->ForEachProperty()) p->InitializeValue_InContainer(m_buf.get());
     }
 
-    Llamada::Llamada(UObject* objeto, const CharType* nombre) : Llamada(objeto ? objeto->GetFunctionByNameInChain(nombre) : nullptr) {}
+    Llamada::Llamada(UObject* objeto, const CharType* nombre) : Llamada(funcion_de(objeto, nombre)) {}
 
     Llamada::~Llamada()
     {
@@ -179,6 +231,26 @@ namespace RoNBlack::Juego
         return leer_vector(datos, l.tam_retorno());
     }
 
+    auto funcion_de(UObject* objeto, const CharType* nombre) -> UFunction*
+    {
+        if (!objeto) return nullptr;
+        // Igual que UE4SS: si el receptor es una clase o struct, se busca en él; si no, en su clase.
+        UStruct* clase = objeto->IsA<UStruct>() ? static_cast<UStruct*>(objeto) : objeto->GetClassPrivate();
+        if (!clase) return nullptr;
+        const FName n = nombre_f(nombre);
+        auto& e = entrada(g_funciones, clase);
+        for (auto& [clave, fn] : e.lista)
+            if (clave == n)
+            {
+                if (UObject* f = fn.Get()) return static_cast<UFunction*>(f);
+                break; // la función desapareció: buscarla de nuevo
+            }
+        UFunction* f = objeto->GetFunctionByNameInChain(n);
+        std::erase_if(e.lista, [&](auto& par) { return par.first == n; });
+        if (f) e.lista.emplace_back(n, FWeakObjectPtr(f)); // "no existe" no se recuerda: puede aparecer al cargar
+        return f;
+    }
+
     auto funcion(const CharType* ruta) -> UFunction*
     {
         return UObjectGlobals::StaticFindObject<UFunction*>(nullptr, nullptr, ruta);
@@ -187,8 +259,8 @@ namespace RoNBlack::Juego
     auto propiedad_objeto(UObject* o, const CharType* nombre) -> UObject*
     {
         if (!o) return nullptr;
-        auto p = o->GetValuePtrByPropertyNameInChain<UObject*>(nombre);
-        return p ? *p : nullptr;
+        FProperty* p = buscar(o->GetClassPrivate(), nombre);
+        return p ? *p->ContainerPtrToValuePtr<UObject*>(o) : nullptr;
     }
 
     auto campo(UObject* o, const CharType* ruta) -> void*
@@ -223,9 +295,9 @@ namespace RoNBlack::Juego
     auto es(UObject* o, const CharType* clase) -> bool
     {
         if (!o) return false;
-        StringViewType buscado{clase};
+        const FName buscado = nombre_f(clase);
         for (UStruct* c = o->GetClassPrivate(); c; c = c->GetSuperStruct())
-            if (c->GetName() == buscado) return true;
+            if (c->GetNamePrivate() == buscado) return true;
         return false;
     }
 

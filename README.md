@@ -4,14 +4,14 @@
 
 ### Smarter enemies. A team you can trust.
 
-AI and difficulty overhaul for **Ready or Not**, built from the game's own files.
+AI overhaul for **Ready or Not**, built from the game's own files.
 
 [![Nexus Mods](https://img.shields.io/badge/Download-Nexus%20Mods-ff8a2a?style=for-the-badge)](https://www.nexusmods.com/readyornot/mods/9651)
 [![License: GPL-3.0](https://img.shields.io/badge/License-GPL--3.0-ff3b30?style=for-the-badge)](LICENSE)
 [![Game build](https://img.shields.io/badge/Steam%20build-27084019-8a929c?style=for-the-badge)](#compatibility)
 
-**CASUAL+** · **STANDARD+** · **HARD+**
-<br><sub>Three new difficulties next to the vanilla ones. Switch back any time.</sub>
+**Casual** · **Standard** · **Hard**
+<br><sub>Changes the game's own difficulties. Pick only the modules you want in the installer.</sub>
 
 [Features](#features) · [Install](#install) · [Requirements](#requirements) · [Build](#build-from-source) · [Español](#español)
 
@@ -36,11 +36,6 @@ RoN Black works on its own. Plus only adds to it.
 <tr>
 <td width="50%" valign="top">
 
-**🧍 Player**
-- Health **210** (**200** on HARD+)
-- A cap on damage per hit: no more one-shots
-- **6** / **4** bandages on STANDARD+ / HARD+
-
 **🎯 Suspects**
 - **A personality per map:** improvised, criminals, professionals or fanatics. Morale, surrender, fleeing, suicide and accuracy change with each one.
 - **More tactical:** they take cover, reposition instead of camping, flank more often and lay down suppressing fire.
@@ -60,11 +55,12 @@ RoN Black works on its own. Plus only adds to it.
 - More time on timed missions (bomb, active shooter)
 - Breaching and C2 hit suspect morale harder
 
-**⚙️ Installer options**
-- No traps
-- More suspects (×1.4, for 4+ players)
-- Fewer civilians (×0.4)
-- Slimmer SWAT collision: your team blocks doorways less
+**🧩 Optional modules**
+- **Player:** health **210** (**200** on Hard), a cap on damage per hit meant to stop one-shot deaths (not yet confirmed in game), **6** / **4** bandages on Standard / Hard
+- **No traps**
+- **More suspects** (×1.4, for 4+ players)
+- **Fewer civilians** (×0.4)
+- **Slimmer SWAT collision:** your team blocks doorways less (recommended)
 
 </td>
 </tr>
@@ -83,32 +79,41 @@ RoN Black works on its own. Plus only adds to it.
 | **Stuck suspects** | Fixes suspects left with their hands up who never finish surrendering. |
 | **No walking backwards** | The officer in front faces forward, even when you walk among them. |
 
+Plus also has a **prototype** for suspects: when hit, they react after a short delay according to the map's personality (improvised flee, criminals take cover, professionals take cover and then flank, fanatics push). It is still being tested.
+
 > [!TIP]
-> Every feature can be turned off in `config.ini`. If **SWAT Unleashed** is active, Plus turns its SWAT features off to avoid conflicts.
+> Every feature can be turned off in `config.ini`. If **SWAT Unleashed** is active, Plus turns its SWAT features and assisted arrests off to avoid conflicts.
 
 ## Install
 
 ### RoN Black
 
-1. **Vortex / Mod Organizer 2:** install it and choose your options in the installer.
-2. **Manual:** copy **one** main `.pak` (and optionally the collision `.pak`) into
+1. **Vortex / Mod Organizer 2:** install it and tick the modules you want in the installer.
+2. **Manual:** copy **one** `.pak` into
    ```
    Ready Or Not\ReadyOrNot\Content\Paks\~mods
    ```
-3. In game, pick **CASUAL+**, **STANDARD+** or **HARD+**.
+3. Play on any difficulty. To play vanilla, disable or remove the mod.
+
+> [!WARNING]
+> Coming from 0.1.x: the CASUAL+ / STANDARD+ / HARD+ difficulties are gone. Saves (including Commander mode) created on them may not load properly; start new ones on Casual, Standard or Hard.
 
 <details>
-<summary>Which main pak?</summary>
+<summary>Which pak?</summary>
 
-| Pak | Extra |
+`pakchunk99-Mods_RoNBlack_P.pak` is the AI only. Each module adds its name to the file name, always in this order:
+
+| Name | Module |
 |---|---|
-| `pakchunk99-Mods_RoNBlack_P.pak` | — (recommended) |
-| `..._SinTrampas_P.pak` | no traps |
-| `..._MasSospechosos_P.pak` | suspects ×1.4, for 4+ players |
-| `..._MenosCiviles_P.pak` | civilians ×0.4 |
-| combinations, e.g. `..._SinTrampas_MasSospechosos_P.pak` | both |
+| `Jugador` | Player health, damage cap and bandages |
+| `SinTrampas` | No traps |
+| `MasSospechosos` | Suspects ×1.4, for 4+ players |
+| `MenosCiviles` | Civilians ×0.4 |
+| `ColisionSWAT` | Slimmer SWAT collision |
 
-Optional: `pakchunk9999-Mods_RoNBlack_ColisionSWAT15_P.pak`.
+Example: AI + player + slimmer collision = `pakchunk99-Mods_RoNBlack_Jugador_ColisionSWAT_P.pak`. Install only one.
+
+The modules can't be separate paks: they change the same files (the difficulty INIs, the SWAT asset), and only one pak can replace each file.
 </details>
 
 ### RoN Black Plus
@@ -133,14 +138,14 @@ Optional: `pakchunk9999-Mods_RoNBlack_ColisionSWAT15_P.pak`.
 
 - Built for Steam build **27084019**.
 - Works with **RoN Black Recoil**.
-- Don't combine it with other mods that change the same difficulty files or AI assets (for example, other AI overhauls).
+- Don't combine it with other mods that change the difficulty files or the same AI assets (for example, other AI overhauls or difficulty tweaks).
 - Multiplayer is untested.
 
 ## Build from source
 
 See [`SETUP.md`](SETUP.md) to set up the tools and [`MODDING.md`](MODDING.md) to change values, assets or Plus features. Game files are not included in this repository; the build script reads them from your own copy of the game.
 
-The full design, with every value and the reason behind it, is in [`design/DISENO.md`](design/DISENO.md) (Spanish). All values live in [`design/cambios.json`](design/cambios.json).
+The full design, with every value and the reason behind it, is in [`design/DISENO.md`](design/DISENO.md) (Spanish). All values live in [`design/modulos/`](design/modulos), one file per module.
 
 ## Shout outs
 
@@ -161,7 +166,7 @@ The full design, with every value and the reason behind it, is in [`design/DISEN
 
 <br>
 
-**RoN Black** rediseña la IA y la dificultad para que **los enemigos se sientan humanos** y **tu equipo SWAT sea de fiar**, sin que todo te mate de un tiro. Agrega **CASUAL+**, **STANDARD+** y **HARD+** junto a las dificultades originales.
+**RoN Black** rediseña la IA para que **los enemigos se sientan humanos** y **tu equipo SWAT sea de fiar**. Cambia las dificultades del propio juego (Casual, Estándar, Difícil); en el instalador eliges qué módulos quieres.
 
 **Descarga:** [Nexus Mods](https://www.nexusmods.com/readyornot/mods/9651)
 
@@ -174,14 +179,15 @@ The full design, with every value and the reason behind it, is in [`design/DISEN
 
 ### RoN Black
 
-- Vida del jugador **210** (200 en HARD+), tope de daño por impacto y **6** / **4** vendas en STANDARD+ / HARD+.
 - Sospechosos con **personalidad por mapa**: improvisados, criminales, profesionales o fanáticos.
 - Más tácticos: se cubren, se reposicionan, flanquean y hacen fuego de supresión.
 - Menos omniscientes: te siguen menos tiempo, reaccionan peor al ruido y fallan más en movimiento.
 - SWAT con **250 de vida**, mejores reflejos y puntería, más oído y vista, y giran **1.5×** más rápido.
 - Los chalecos bomba explotan si les disparas, con una mecha de 0.7 s.
 - Más tiempo en misiones con reloj; el breaching y el C2 bajan más la moral.
-- Opciones del instalador: sin trampas, más sospechosos, menos civiles y colisión SWAT más fina.
+- **Módulos opcionales:**
+  - **Jugador:** vida **210** (200 en Difícil), tope de daño por impacto (pensado para evitar muertes de un disparo; aún sin comprobar en partida) y **6** / **4** vendas en Estándar / Difícil.
+  - Sin trampas, más sospechosos (×1.4), menos civiles (×0.4) y colisión SWAT más fina (recomendada).
 
 ### RoN Black Plus
 
@@ -190,18 +196,20 @@ The full design, with every value and the reason behind it, is in [`design/DISEN
 - **Reacción bajo fuego:** se agachan y responden, salen de la línea de fuego, giran si les disparan por la espalda y se retiran heridos.
 - No disparan con un civil, rehén o rendido en la línea de tiro, y no enfrentan solos a quien tiene un rehén.
 - Arregla sospechosos atascados con las manos arriba, y nadie camina de espaldas.
-- Todo se apaga desde `config.ini`. Si SWAT Unleashed está activo, Plus apaga sus funciones de SWAT.
+- **Prototipo:** los sospechosos reaccionan al recibir un impacto según la personalidad del mapa. Aún en pruebas.
+- Todo se apaga desde `config.ini`. Si SWAT Unleashed está activo, Plus apaga sus funciones de SWAT y los arrestos asistidos.
 
 ### Instalación
 
-- **RoN Black:** Vortex / MO2 con el asistente, o copia **un** `.pak` principal a `ReadyOrNot\Content\Paks\~mods`. En el juego elige CASUAL+, STANDARD+ o HARD+.
+- **RoN Black:** Vortex / MO2 con el asistente, o copia **un** solo `.pak` a `ReadyOrNot\Content\Paks\~mods`. El básico (`pakchunk99-Mods_RoNBlack_P.pak`) es solo la IA; cada módulo añade su nombre al del archivo. Juega en cualquier dificultad; para jugar vanilla, desactiva el mod.
+- **Si vienes de la 0.1.x:** ya no existen CASUAL+, STANDARD+ ni HARD+. Las partidas creadas en ellas (también las de Comandante) pueden no cargar bien; empieza nuevas.
 - **RoN Black Plus:** instala antes UE4SS 4.0.0. Con MO2 y el [plugin de Ready or Not](https://github.com/AXC000001/Ready-or-Not-MO2-Plugin), instálalo como cualquier mod; a mano, descomprime el zip en `Ready Or Not\ReadyOrNot\`.
 
 ### Requisitos
 
 - RoN Black: ninguno. RoN Black Plus: [UE4SS 4.0.0](https://github.com/UE4SS-RE/RE-UE4SS/releases).
 - Hecho para la build de Steam 27084019. Funciona con RoN Black Recoil. No probado en multijugador.
-- No lo combines con otros rediseños de IA.
+- No lo combines con otros rediseños de IA ni con mods que cambien las dificultades.
 
 El diseño completo, con cada valor y su razón, está en [`design/DISENO.md`](design/DISENO.md). Para modificar el mod, ver [`MODDING.md`](MODDING.md).
 

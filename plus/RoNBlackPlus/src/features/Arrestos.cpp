@@ -9,15 +9,19 @@
 //  - la orden anterior ya terminó.
 
 #include <array>
+#include <format>
+#include <optional>
 #include <limits>
 #include <map>
 #include <string>
+#include <vector>
 
 #include "../Config.hpp"
 #include "../Escuadra.hpp"
 #include "../Funcion.hpp"
 #include "../Juego.hpp"
 #include "../Log.hpp"
+#include "../Medicion.hpp"
 
 using namespace RC;
 using namespace RC::Unreal;
@@ -36,7 +40,10 @@ namespace RoNBlack
         constexpr float kIntervalo = 1.0f;        // segundos entre decisiones
         constexpr float kEquipoQuieto = 12.0f;    // si el equipo vuelve a solo seguirte este tiempo sin terminar, la orden se perdió
         constexpr float kTiempoMaximo = 90.0f;    // límite absoluto de una orden, por si el equipo se queda trabado
-        constexpr float kOlvidoFallido = 60.0f;   // un objetivo cuya orden se perdió no se vuelve a pedir en este tiempo
+        constexpr float kOlvidoFallido = 20.0f;   // un objetivo cuya orden se perdió no se vuelve a pedir en este tiempo
+        constexpr float kRefrescoEvidencia = 4.0f; // segundos entre búsquedas de evidencia
+
+        auto si_no(std::optional<bool> v) -> const CharType* { return !v ? STR("?") : *v ? STR("si") : STR("no"); }
 
         auto texto(Tarea t) -> const CharType*
         {
@@ -46,6 +53,16 @@ namespace RoNBlack
             case Tarea::Evidencia: return STR("recoger evidencia");
             default: return STR("reportar");
             }
+        }
+
+        // Actividades que puede causar nuestra orden (ir, esposar, recoger, reportar) o seguir al jugador.
+        // Cualquier otra viene de una orden del jugador.
+        auto orden_del_jugador(const StringType& act) -> bool
+        {
+            if (act.empty()) return false;
+            for (const CharType* nuestra : {STR("ArrestTarget"), STR("CollectEvidence"), STR("Report"), STR("MoveTo"), STR("FallIn"), STR("Fallin")})
+                if (act.find(nuestra) != StringType::npos) return false;
+            return true;
         }
 
         // ¿El equipo está libre? (todos siguiendo al jugador o sin actividad)
@@ -89,9 +106,18 @@ namespace RoNBlack
         Tarea m_tarea = Tarea::Arrestar;
         float m_desde = 0.0f;   // tiempo total desde la orden
         float m_quieto = 0.0f;  // tiempo con el equipo solo siguiéndote desde la orden
+        StringType m_resultado; // cómo fue la última llamada a RespondToSWATCommand
+        FWeakObjectPtr m_biblioteca;            // biblioteca de órdenes del juego
+        std::vector<FWeakObjectPtr> m_evidencias; // evidencia del mapa, refrescada cada pocos segundos
+        float m_evidencia_hasta = 0.0f;
 
         float m_total = 0.0f;                  // reloj de la misión
         std::map<UObject*, float> m_fallidos;  // objetivo -> hasta cuándo ignorarlo
+
+        // Diagnóstico de la orden en curso (para saber por qué falla): segundos de cada actividad del equipo
+        // y distancia mínima del equipo al objetivo.
+        std::map<StringType, int> m_actividades;
+        double m_dist_min = 0.0;
 
     public:
         auto nombre() const -> const CharType* override { return STR("Arrestos y evidencia"); }
@@ -122,24 +148,61 @@ namespace RoNBlack
             if (Escuadra::miembros().empty()) return;
             if (Escuadra::calma_equipo() < config().arrestosSinAmenaza) return;
 
-            if (orden_en_curso(paso)) return;
+            // Tiempo de cada parte del paso: si uno tarda demasiado (un tirón en partida), el log dice dónde.
+            Medida t_curso, t_buscar, t_elegir, t_ordenar;
+            struct Aviso
+            {
+                Medida *a, *b, *c, *d;
+                ~Aviso()
+                {
+                    const double total = a->total_us + b->total_us + c->total_us + d->total_us;
+                    if (total > 50000.0)
+                        Log::detalle(STR("Arrestos: paso lento {:.0f} ms (orden en curso {:.1f}, biblioteca y equipo {:.1f}, elegir {:.1f}, dar la orden {:.1f})"),
+                                     total / 1000.0, a->total_us / 1000.0, b->total_us / 1000.0, c->total_us / 1000.0, d->total_us / 1000.0);
+                }
+            } aviso{&t_curso, &t_buscar, &t_elegir, &t_ordenar};
 
-            UObject* biblioteca = biblioteca_ordenes();
-            if (!biblioteca) return;
-            if (Juego::llamar_bool(biblioteca, STR("HasQueuedCommandForActiveTeam")).value_or(true)) return;
-            if (!equipo_libre(true)) return;
+            {
+                Cronometro c(t_curso);
+                if (orden_en_curso(paso)) return;
+            }
+
+            UObject* biblioteca = nullptr;
+            {
+                Cronometro c(t_buscar);
+                biblioteca = biblioteca_ordenes();
+                if (!biblioteca) return;
+                if (Juego::llamar_bool(biblioteca, STR("HasQueuedCommandForActiveTeam")).value_or(true)) return;
+                if (!equipo_libre(true)) return;
+            }
 
             Tarea tarea{};
-            UObject* objetivo = elegir(tarea);
+            UObject* objetivo = nullptr;
+            {
+                Cronometro c(t_elegir);
+                objetivo = elegir(tarea);
+            }
             if (!objetivo) return;
 
-            if (ordenar(biblioteca, tarea, objetivo))
+            bool dada = false;
+            {
+                Cronometro c(t_ordenar);
+                dada = ordenar(biblioteca, tarea, objetivo);
+            }
+            if (dada)
             {
                 m_objetivo = FWeakObjectPtr(objetivo);
                 m_tarea = tarea;
                 m_desde = 0.0f;
                 m_quieto = 0.0f;
-                Log::detalle(STR("Arrestos: orden '{}' sobre {}"), texto(tarea), objetivo->GetName());
+                m_actividades.clear();
+                m_dist_min = distancia_al_equipo(objetivo);
+                Log::detalle(STR("Arrestos: orden '{}' sobre {} ({:.1f} m, CanArrest {}, {})"), texto(tarea), objetivo->GetName(), m_dist_min,
+                             si_no(Juego::llamar_bool(objetivo, STR("CanArrest"))), m_resultado);
+            }
+            else
+            {
+                Log::detalle(STR("Arrestos: la orden '{}' sobre {} no se pudo dar ({})"), texto(tarea), objetivo->GetName(), m_resultado);
             }
         }
 
@@ -149,6 +212,9 @@ namespace RoNBlack
             m_reloj = 0.0f;
             m_total = 0.0f;
             m_fallidos.clear();
+            m_biblioteca = FWeakObjectPtr();
+            m_evidencias.clear();
+            m_evidencia_hasta = 0.0f;
         }
 
     private:
@@ -174,11 +240,38 @@ namespace RoNBlack
                 return false;
             }
 
+            // El objetivo ya no se puede esposar (se levantó, dejó de estar rendido): la orden ya no tiene sentido.
+            // No es culpa del equipo, así que no se le castiga con la espera de los fallos.
+            if (m_tarea == Tarea::Arrestar && !Juego::llamar_bool(o, STR("CanArrest")).value_or(false) &&
+                !Juego::llamar_bool(o, STR("IsBeingArrested")).value_or(false))
+            {
+                Log::detalle(STR("Arrestos: {} ya no se puede esposar, se suelta la orden"), o->GetName());
+                m_objetivo = FWeakObjectPtr();
+                return false;
+            }
+
+            // El jugador le dio otra orden al equipo (despejar, apilarse...): la suya manda. Se suelta la nuestra
+            // sin castigo; cuando el equipo vuelva a estar libre se pedirá de nuevo si sigue pendiente.
+            for (auto& m : Escuadra::miembros())
+                if (auto act = Escuadra::actividad(m); orden_del_jugador(act))
+                {
+                    Log::detalle(STR("Arrestos: el equipo recibio otra orden ({}), se suelta '{}' sobre {}"), act, texto(m_tarea), o->GetName());
+                    m_objetivo = FWeakObjectPtr();
+                    return false;
+                }
+
+            for (auto& m : Escuadra::miembros())
+            {
+                auto act = Escuadra::actividad(m);
+                ++m_actividades[act.empty() ? StringType(STR("ninguna")) : act];
+            }
+            m_dist_min = std::min(m_dist_min, distancia_al_equipo(o));
+
             // Mientras el equipo trabaja (camina, esposa, recoge) la orden sigue viva; solo cuenta el tiempo parado.
             m_quieto = equipo_libre(false) ? m_quieto + paso : 0.0f;
             if (m_quieto > kEquipoQuieto || m_desde > kTiempoMaximo)
             {
-                Log::detalle(STR("Arrestos: la orden '{}' sobre {} no se cumplio, se ignora {:.0f} s"), texto(m_tarea), o->GetName(), kOlvidoFallido);
+                registrar_fallo(o);
                 m_fallidos[o] = m_total + kOlvidoFallido;
                 m_objetivo = FWeakObjectPtr();
                 return false;
@@ -186,10 +279,45 @@ namespace RoNBlack
             return true;
         }
 
+        // Por qué no se cumplió la orden: límite o equipo quieto, qué hizo el equipo y en qué estado quedó el objetivo.
+        auto registrar_fallo(UObject* o) -> void
+        {
+            if (!config().logDetallado) return;
+            StringType ahora, historial;
+            for (auto& m : Escuadra::miembros())
+            {
+                auto act = Escuadra::actividad(m);
+                ahora += std::format(STR("{}{}"), ahora.empty() ? STR("") : STR(", "), act.empty() ? STR("ninguna") : act);
+            }
+            for (auto& [act, segundos] : m_actividades) historial += std::format(STR("{}{} {} s"), historial.empty() ? STR("") : STR(", "), act, segundos);
+            const bool por_limite = m_desde > kTiempoMaximo;
+            Log::detalle(STR("Arrestos: la orden '{}' sobre {} no se cumplio ({} a los {:.0f} s), se ignora {:.0f} s"), texto(m_tarea), o->GetName(),
+                         por_limite ? STR("limite de tiempo") : STR("equipo quieto"), m_desde, kOlvidoFallido);
+            Log::detalle(STR("Arrestos:   objetivo: a {:.1f} m (minimo {:.1f} m), CanArrest {}, IsArrested {}, IsBeingArrested {}, IsArrestedOrSurrendered {}"),
+                         distancia_al_equipo(o), m_dist_min, si_no(Juego::llamar_bool(o, STR("CanArrest"))), si_no(Juego::llamar_bool(o, STR("IsArrested"))),
+                         si_no(Juego::llamar_bool(o, STR("IsBeingArrested"))), si_no(Juego::llamar_bool(o, STR("IsArrestedOrSurrendered"))));
+            Log::detalle(STR("Arrestos:   equipo ahora: {} | durante la orden: {}"), ahora, historial);
+        }
+
+        // Buscar objetos recorre todo el juego: la biblioteca se guarda y solo se busca otra vez si desaparece.
         auto biblioteca_ordenes() -> UObject*
         {
+            if (UObject* b = m_biblioteca.Get()) return b;
             auto v = Juego::todos(STR("ReadyOrNotCommandFunctionLibrary"));
-            return v.empty() ? nullptr : v.front();
+            m_biblioteca = FWeakObjectPtr(v.empty() ? nullptr : v.front());
+            return m_biblioteca.Get();
+        }
+
+        // La evidencia aparece cuando cae un arma: basta con buscarla cada pocos segundos.
+        auto evidencias() -> const std::vector<FWeakObjectPtr>&
+        {
+            if (m_total >= m_evidencia_hasta)
+            {
+                m_evidencias.clear();
+                for (UObject* o : Juego::todos(STR("EvidenceActor"))) m_evidencias.emplace_back(o);
+                m_evidencia_hasta = m_total + kRefrescoEvidencia;
+            }
+            return m_evidencias;
         }
 
         // Elige el objetivo más cercano, por prioridad: esposar > evidencia > reportar (solo en modo Completo).
@@ -226,8 +354,10 @@ namespace RoNBlack
                 return mejor;
             }
 
-            for (UObject* o : Juego::todos(STR("EvidenceActor")))
+            for (auto& w : evidencias())
             {
+                UObject* o = w.Get();
+                if (!o) continue;
                 UObject* comp = Juego::propiedad_objeto(o, STR("EvidenceComponent"));
                 if (!Juego::llamar_bool(comp, STR("CanBeCollected")).value_or(false)) continue;
                 if (Juego::llamar_bool(comp, STR("IsBeingCollected")).value_or(true)) continue;
@@ -258,18 +388,24 @@ namespace RoNBlack
         auto ordenar(UObject* biblioteca, Tarea tarea, UObject* objetivo) -> bool
         {
             Juego::Llamada l(biblioteca, STR("RespondToSWATCommand"));
-            if (!l) return false;
+            if (!l) {
+                m_resultado = STR("RespondToSWATCommand no existe");
+                return false;
+            }
 
-            l.poner(STR("Command.CommandType"), m_orden[static_cast<int>(tarea)]);
-            l.poner(STR("Command.bEnabled"), true);
-            l.poner(STR("Command.CommandTarget"), FWeakObjectPtr(objetivo));
-            l.poner(STR("TeamType"), m_equipo);
+            const bool tipo = l.poner(STR("Command.CommandType"), m_orden[static_cast<int>(tarea)]);
+            const bool activa = l.poner(STR("Command.bEnabled"), true);
+            const bool blanco = l.poner(STR("Command.CommandTarget"), FWeakObjectPtr(objetivo));
+            const bool equipo = l.poner(STR("TeamType"), m_equipo);
 
             // El juego también recibe el "punto apuntado" de la orden.
-            if (!l.poner(STR("CommandContextualData.HitObjectHandle.Actor"), FWeakObjectPtr(objetivo)))
-                l.poner(STR("CommandContextualData.Actor"), FWeakObjectPtr(objetivo));
+            const bool punto = l.poner(STR("CommandContextualData.HitObjectHandle.Actor"), FWeakObjectPtr(objetivo)) ||
+                               l.poner(STR("CommandContextualData.Actor"), FWeakObjectPtr(objetivo));
 
-            return l.ejecutar(biblioteca);
+            const bool hecho = l.ejecutar(biblioteca);
+            m_resultado = std::format(STR("parametros tipo {} activa {} blanco {} equipo {} punto {}, llamada {}"), si_no(tipo), si_no(activa),
+                                      si_no(blanco), si_no(equipo), si_no(punto), si_no(hecho));
+            return hecho;
         }
     };
 

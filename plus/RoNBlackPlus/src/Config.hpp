@@ -47,6 +47,7 @@ namespace RoNBlack
 
         // [PuntoAvance]
         bool puntoActivo = true;              // el primero mira al frente; nadie camina de espaldas tras una puerta
+        bool sospechososActivo = true;        // prototipo: los sospechosos reaccionan al impacto según el perfil del mapa
 
         static auto cargar(const std::filesystem::path& archivo) -> Config;
         auto guardar(const std::filesystem::path& archivo) const -> bool;

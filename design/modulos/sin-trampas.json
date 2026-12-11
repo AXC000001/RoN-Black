@@ -1,0 +1,10 @@
+{
+  "modulo": {
+    "flag": "SinTrampas", "orden": 2, "recomendado": "No",
+    "nombre": "Door traps / Trampas",
+    "si": "No traps / Sin trampas", "no": "Vanilla traps / Trampas normales",
+    "descSi": "EN: Removes every door trap (MaxTraps = 0 in all missions).\n\nES: Quita todas las trampas de las puertas (MaxTraps = 0 en todas las misiones).",
+    "descNo": "EN: Keeps the game's door traps.\n\nES: Mantiene las trampas del juego."
+  },
+  "ini": { "all": { "MaxTraps*": "*0r" } }
+}

@@ -1,86 +1,65 @@
-param([string]$Version = "0.1.0")
+param([string]$Version = "0.2.0")
 # Empaqueta los paks de release\ en un instalador FOMOD bilingüe (Vortex / Mod Organizer 2).
-# El usuario elige Si/No en cada opción; el instalador copia el único pak principal que corresponde
-# a esa combinación (flags + conditionalFileInstalls) y, si quiere, el pak de colisión.
+# Una pregunta Sí/No por módulo opcional (design\modulos\*.json); el instalador copia el único pak que
+# corresponde a esa combinación (flags + conditionalFileInstalls).
 # Requiere haber corrido antes tools\scripts\build-all.ps1.
 $ErrorActionPreference = 'Stop'
 $T = (Resolve-Path "$PSScriptRoot\..\..").Path
+. "$PSScriptRoot\modulos.ps1"
+$opciones = (Get-Modulos $T).Opcionales
 $out = "$T\dist\RoN Black"
 if (Test-Path $out) { Remove-Item $out -Recurse -Force }
 New-Item -ItemType Directory -Force "$out\fomod", "$out\paks" | Out-Null
 
-# Opciones: flag, sufijo en el nombre del pak (mismo orden que build-all.ps1), textos.
-$opciones = @(
-  @{ Flag = 'SinTrampas'; Name = 'Door traps / Trampas'
-     Yes = 'No traps / Sin trampas'; No = 'Vanilla traps / Trampas normales'; NoDesc = "EN: Keeps the game's door traps.`n`nES: Mantiene las trampas del juego."
-     Desc = "EN: Removes every door trap (MaxTraps = 0 in all missions).`n`nES: Quita todas las trampas de las puertas (MaxTraps = 0 en todas las misiones)." }
-  @{ Flag = 'MasSospechosos'; Name = 'Suspects / Sospechosos'
-     Yes = 'More suspects / Mas sospechosos'; No = 'Normal amount / Cantidad normal'; NoDesc = "EN: Same number of suspects as the game. Recommended for 1-3 players.`n`nES: Misma cantidad de sospechosos que el juego. Recomendado para 1-3 jugadores."
-     Desc = "EN: Suspects x1.4 on every map (rounded). Meant for 4 or more players.`n`nES: Sospechosos x1.4 en cada mapa (redondeado). Pensado para 4 o mas jugadores." }
-  @{ Flag = 'MenosCiviles'; Name = 'Civilians / Civiles'
-     Yes = 'Fewer civilians / Menos civiles'; No = 'Normal amount / Cantidad normal'; NoDesc = "EN: Same number of civilians as the game.`n`nES: Misma cantidad de civiles que el juego."
-     Desc = "EN: Civilians x0.4 (rounded). A mission never drops below 1 civilian if it had any.`n`nES: Civiles x0.4 (redondeado). Una mision nunca baja de 1 civil si tenia alguno." }
-)
-
 function Esc([string]$s) { [Security.SecurityElement]::Escape($s) }
 
 $x = [Text.StringBuilder]::new()
-[void]$x.AppendLine('<?xml version="1.0" encoding="UTF-8"?>')
-[void]$x.AppendLine('<config xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://qconsulting.ca/fo3/ModConfig5.0.xsd">')
-[void]$x.AppendLine('  <moduleName>RoN Black</moduleName>')
-[void]$x.AppendLine('  <installSteps order="Explicit">')
-[void]$x.AppendLine('    <installStep name="Options / Opciones">')
-[void]$x.AppendLine('      <optionalFileGroups order="Explicit">')
+function L([string]$s) { [void]$x.AppendLine($s) }
+L '<?xml version="1.0" encoding="UTF-8"?>'
+L '<config xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://qconsulting.ca/fo3/ModConfig5.0.xsd">'
+L '  <moduleName>RoN Black</moduleName>'
+L '  <installSteps order="Explicit">'
+L '    <installStep name="Modules / Modulos">'
+L '      <optionalFileGroups order="Explicit">'
 foreach ($o in $opciones) {
-  [void]$x.AppendLine("        <group name=`"$(Esc $o.Name)`" type=`"SelectExactlyOne`">")
-  [void]$x.AppendLine('          <plugins order="Explicit">')
-  foreach ($p in @(@{ L = $o.No; V = 'No'; Ty = 'Recommended'; D = $o.NoDesc }, @{ L = $o.Yes; V = 'Si'; Ty = 'Optional'; D = $o.Desc })) {
-    [void]$x.AppendLine("            <plugin name=`"$(Esc $p.L)`">")
-    [void]$x.AppendLine("              <description>$(Esc $p.D)</description>")
-    [void]$x.AppendLine("              <conditionFlags><flag name=`"$($o.Flag)`">$($p.V)</flag></conditionFlags>")
-    [void]$x.AppendLine("              <typeDescriptor><type name=`"$($p.Ty)`" /></typeDescriptor>")
-    [void]$x.AppendLine('            </plugin>')
+  L "        <group name=`"$(Esc $o.nombre)`" type=`"SelectExactlyOne`">"
+  L '          <plugins order="Explicit">'
+  foreach ($p in @(@{ L = $o.no; V = 'No'; D = $o.descNo }, @{ L = $o.si; V = 'Si'; D = $o.descSi })) {
+    $tipo = if ($p.V -eq $o.recomendado) { 'Recommended' } else { 'Optional' }
+    L "            <plugin name=`"$(Esc $p.L)`">"
+    L "              <description>$(Esc $p.D)</description>"
+    L "              <conditionFlags><flag name=`"$($o.flag)`">$($p.V)</flag></conditionFlags>"
+    L "              <typeDescriptor><type name=`"$tipo`" /></typeDescriptor>"
+    L '            </plugin>'
   }
-  [void]$x.AppendLine('          </plugins>')
-  [void]$x.AppendLine('        </group>')
+  L '          </plugins>'
+  L '        </group>'
 }
-# Extra: colisión
-$col = 'pakchunk9999-Mods_RoNBlack_ColisionSWAT15_P.pak'
-Copy-Item "$T\release\$col" "$out\paks\$col"
-[void]$x.AppendLine('        <group name="Extras" type="SelectAny">')
-[void]$x.AppendLine('          <plugins order="Explicit">')
-[void]$x.AppendLine('            <plugin name="Slimmer SWAT collision / Colision SWAT reducida">')
-[void]$x.AppendLine("              <description>$(Esc "EN: Your SWAT team blocks doorways less (capsule radius 20 -> 15). Includes the faster SWAT turning, so install it on top of the main mod.`n`nES: Tus SWAT estorban menos en las puertas (radio 20 -> 15). Incluye el giro SWAT mas rapido, asi que va encima del mod principal.")</description>")
-[void]$x.AppendLine("              <files><file source=`"paks\$col`" destination=`"$col`" /></files>")
-[void]$x.AppendLine('              <typeDescriptor><type name="Recommended" /></typeDescriptor>')
-[void]$x.AppendLine('            </plugin>')
-[void]$x.AppendLine('          </plugins>')
-[void]$x.AppendLine('        </group>')
-[void]$x.AppendLine('      </optionalFileGroups>')
-[void]$x.AppendLine('    </installStep>')
-[void]$x.AppendLine('  </installSteps>')
+L '      </optionalFileGroups>'
+L '    </installStep>'
+L '  </installSteps>'
 
-# Un patrón por combinación: instala el pak principal que le toca.
-[void]$x.AppendLine('  <conditionalFileInstalls>')
-[void]$x.AppendLine('    <patterns>')
-for ($m = 0; $m -lt 8; $m++) {
-  $sel = @(for ($i = 0; $i -lt 3; $i++) { if ($m -band (1 -shl $i)) { $opciones[$i].Flag } })
-  $pak = if ($sel) { "pakchunk99-Mods_RoNBlack_$($sel -join '_')_P.pak" } else { 'pakchunk99-Mods_RoNBlack_P.pak' }
+# Un patrón por combinación: instala el pak que le toca.
+$paks = [Collections.Generic.List[string]]::new()
+L '  <conditionalFileInstalls>'
+L '    <patterns>'
+for ($i = 0; $i -lt (1 -shl $opciones.Count); $i++) {
+  $pak = "$(Get-NombrePak (Get-Seleccion $opciones $i)).pak"
   if (-not (Test-Path "$T\release\$pak")) { throw "Falta release\$pak (corre build-all.ps1)" }
-  Copy-Item "$T\release\$pak" "$out\paks\$pak"
-  [void]$x.AppendLine('      <pattern>')
-  [void]$x.AppendLine('        <dependencies operator="And">')
-  for ($i = 0; $i -lt 3; $i++) {
-    $v = if ($m -band (1 -shl $i)) { 'Si' } else { 'No' }
-    [void]$x.AppendLine("          <flagDependency flag=`"$($opciones[$i].Flag)`" value=`"$v`" />")
+  Copy-Item "$T\release\$pak" "$out\paks\$pak"; $paks.Add($pak)
+  L '      <pattern>'
+  L '        <dependencies operator="And">'
+  for ($b = 0; $b -lt $opciones.Count; $b++) {
+    $v = if ($i -band (1 -shl $b)) { 'Si' } else { 'No' }
+    L "          <flagDependency flag=`"$($opciones[$b].flag)`" value=`"$v`" />"
   }
-  [void]$x.AppendLine('        </dependencies>')
-  [void]$x.AppendLine("        <files><file source=`"paks\$pak`" destination=`"$pak`" /></files>")
-  [void]$x.AppendLine('      </pattern>')
+  L '        </dependencies>'
+  L "        <files><file source=`"paks\$pak`" destination=`"$pak`" /></files>"
+  L '      </pattern>'
 }
-[void]$x.AppendLine('    </patterns>')
-[void]$x.AppendLine('  </conditionalFileInstalls>')
-[void]$x.AppendLine('</config>')
+L '    </patterns>'
+L '  </conditionalFileInstalls>'
+L '</config>'
 [IO.File]::WriteAllText("$out\fomod\ModuleConfig.xml", $x.ToString(), [Text.UTF8Encoding]::new($false))
 
 @"
@@ -90,7 +69,7 @@ for ($m = 0; $m -lt 8; $m++) {
   <Author>AXC000001</Author>
   <Version>$Version</Version>
   <Website>https://github.com/AXC000001/RoN-AI</Website>
-  <Description>AI and difficulty overhaul for Ready or Not, built from the vanilla files. Adds CASUAL+, STANDARD+ and HARD+. Pak-only, no UE4SS. / Rediseno de IA y dificultad para Ready or Not, hecho desde los archivos vanilla. Agrega CASUAL+, STANDARD+ y HARD+. Solo paks, sin UE4SS.</Description>
+  <Description>AI overhaul for Ready or Not, built from the vanilla files. Changes the game's own difficulties; optional modules for the player, traps, suspects, civilians and SWAT collision. Pak-only, no UE4SS. / Rediseno de la IA de Ready or Not, hecho desde los archivos vanilla. Cambia las dificultades del juego; modulos opcionales para el jugador, trampas, sospechosos, civiles y colision SWAT. Solo paks, sin UE4SS.</Description>
   <Groups>
     <element>AI</element>
     <element>Gameplay</element>
@@ -98,41 +77,37 @@ for ($m = 0; $m -lt 8; $m++) {
 </fomod>
 "@ | Set-Content "$out\fomod\info.xml" -Encoding utf8NoBOM
 
-# Validación: XML bien formado y cada pak referenciado existe.
+# Validación: XML bien formado, un patrón por combinación y cada pak referenciado existe.
 foreach ($f in 'ModuleConfig.xml', 'info.xml') { [void]([xml](Get-Content "$out\fomod\$f" -Raw)) }
 $cfg = [xml](Get-Content "$out\fomod\ModuleConfig.xml" -Raw)
 $refs = @($cfg.SelectNodes('//file') | ForEach-Object { $_.source })
 foreach ($r in $refs) { if (-not (Test-Path (Join-Path $out $r))) { throw "El FOMOD apunta a un archivo que no existe: $r" } }
-"Patrones: $($cfg.SelectNodes('//pattern').Count)  Archivos referenciados: $($refs.Count)"
+if ($cfg.SelectNodes('//pattern').Count -ne (1 -shl $opciones.Count)) { throw 'Faltan patrones en el FOMOD' }
+"Modulos opcionales: $($opciones.Count)  Patrones: $($cfg.SelectNodes('//pattern').Count)"
 
+$tabla = ($opciones | ForEach-Object { "  {0,-16} {1}" -f $_.flag, $_.si }) -join "`n"
 @"
 RoN Black $Version
 
 == EN: Manual install (without Vortex / Mod Organizer 2) ==
-1. Open the "paks" folder.
-2. Copy ONLY ONE "pakchunk99-Mods_RoNBlack..." file into:
+1. Open the "paks" folder. The plain one, pakchunk99-Mods_RoNBlack_P.pak, is the AI only.
+2. Each extra module adds its name to the file name. Pick the ONE file whose name lists
+   exactly the modules you want, and copy it into:
    Ready Or Not\ReadyOrNot\Content\Paks\~mods\
-3. Optional: also copy "pakchunk9999-Mods_RoNBlack_ColisionSWAT15_P.pak" (SWAT block doorways less).
-4. Ignore the "fomod" folder.
-In game, pick CASUAL+, STANDARD+ or HARD+ when creating a save.
+3. Ignore the "fomod" folder.
+RoN Black changes the game's own difficulties (Casual, Standard, Hard). To play vanilla, remove the pak.
 
 == ES: Instalacion manual (sin Vortex / Mod Organizer 2) ==
-1. Abre la carpeta "paks".
-2. Copia SOLO UNO de los "pakchunk99-Mods_RoNBlack..." en:
+1. Abre la carpeta "paks". El basico, pakchunk99-Mods_RoNBlack_P.pak, es solo la IA.
+2. Cada modulo extra agrega su nombre al del archivo. Elige UN solo archivo cuyo nombre lleve
+   justo los modulos que quieres, y copialo en:
    Ready Or Not\ReadyOrNot\Content\Paks\~mods\
-3. Opcional: copia tambien "pakchunk9999-Mods_RoNBlack_ColisionSWAT15_P.pak" (los SWAT estorban menos en las puertas).
-4. Ignora la carpeta "fomod".
-En el juego, elige CASUAL+, STANDARD+ o HARD+ al crear un archivo de guardado.
+3. Ignora la carpeta "fomod".
+RoN Black cambia las dificultades del juego (Casual, Estandar, Dificil). Para jugar vanilla, quita el pak.
 
-== Which pak / Que pak ==
-pakchunk99-Mods_RoNBlack_P.pak                                   Recommended / Recomendado
-pakchunk99-Mods_RoNBlack_SinTrampas_P.pak                        No traps / Sin trampas
-pakchunk99-Mods_RoNBlack_MasSospechosos_P.pak                    More suspects (4+ players) / Mas sospechosos (4+ jugadores)
-pakchunk99-Mods_RoNBlack_MenosCiviles_P.pak                      Fewer civilians / Menos civiles
-pakchunk99-Mods_RoNBlack_SinTrampas_MasSospechosos_P.pak         No traps + more suspects
-pakchunk99-Mods_RoNBlack_SinTrampas_MenosCiviles_P.pak           No traps + fewer civilians
-pakchunk99-Mods_RoNBlack_MasSospechosos_MenosCiviles_P.pak       More suspects + fewer civilians
-pakchunk99-Mods_RoNBlack_SinTrampas_MasSospechosos_MenosCiviles_P.pak   All three / Las tres
+== Modules / Modulos ==
+$tabla
+Recommended / Recomendado: $(Get-NombrePak @($opciones | Where-Object { $_.recomendado -eq 'Si' })).pak
 
 Source / Codigo: https://github.com/AXC000001/RoN-AI  (GPL-3.0)
 "@ | Set-Content "$out\README - LEEME.txt" -Encoding utf8NoBOM

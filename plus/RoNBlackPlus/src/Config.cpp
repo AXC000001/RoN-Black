@@ -34,8 +34,12 @@ namespace RoNBlack
             Tabla t;
             std::ifstream f(archivo);
             std::string linea, seccion;
+            bool primera = true;
             while (std::getline(f, linea))
             {
+                // Bloc de notas puede guardar en UTF-8 con BOM: se descarta para no estropear la primera sección.
+                if (primera && linea.starts_with("\xEF\xBB\xBF")) linea.erase(0, 3);
+                primera = false;
                 if (auto c = linea.find_first_of(";#"); c != std::string::npos) linea.resize(c);
                 linea = recortar(linea);
                 if (linea.empty()) continue;
@@ -65,7 +69,8 @@ namespace RoNBlack
             auto it = t.find(clave);
             if (it == t.end()) return;
             float v{};
-            auto& s = it->second;
+            auto s = it->second;
+            std::replace(s.begin(), s.end(), ',', '.'); // acepta coma decimal (0,4)
             if (std::from_chars(s.data(), s.data() + s.size(), v).ec == std::errc{}) destino = std::clamp(v, minimo, maximo);
         }
     } // namespace
@@ -119,6 +124,7 @@ namespace RoNBlack
         leer(t, "atascados.segundos", c.atascadosSegundos, 5.0f, 120.0f);
 
         leer(t, "puntoavance.activo", c.puntoActivo);
+        leer(t, "reaccionsospechosos.activo", c.sospechososActivo);
         return c;
     }
 
@@ -161,7 +167,10 @@ namespace RoNBlack
              "Segundos = " << atascadosSegundos << "\n\n"
              "[PuntoAvance]\n"
              "; El primero de la fila mira al frente; nadie camina de espaldas tras cruzar una puerta.\n"
-             "Activo = " << b(puntoActivo) << "\n";
+             "Activo = " << b(puntoActivo) << "\n"
+             "\n[ReaccionSospechosos]\n"
+             "; Prototipo: los sospechosos reaccionan al impacto segun el perfil del mapa (huir, cubrirse, flanquear o avanzar).\n"
+             "Activo = " << b(sospechososActivo) << "\n";
         return static_cast<bool>(f);
     }
 

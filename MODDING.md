@@ -6,7 +6,7 @@ How to change RoN Black and RoN Black Plus, or build your own version.
 - [What lives where](#what-lives-where)
 - [Before you start](#before-you-start)
 - [RoN Black: change a value](#ron-black-change-a-value)
-- [The change table (`cambios.json`)](#the-change-table-cambiosjson)
+- [The modules (`design/modulos/`)](#the-modules-designmodulos)
 - [Finding what to change](#finding-what-to-change)
 - [RoN Black Plus: the code](#ron-black-plus-the-code)
 - [Add a Plus feature](#add-a-plus-feature)
@@ -19,9 +19,8 @@ The repository holds the **recipe**, not the built mod. Game files are never com
 
 | Path | What it is |
 |---|---|
-| `design/cambios.json` | **Every value RoN Black changes.** Edit this to mod the core. |
-| `design/cambios-colision15.json` | The optional slimmer SWAT collision pak. |
-| `design/variantes/*.json` | Installer options (no traps, more suspects, fewer civilians). |
+| `design/modulos/ia.json` | **The AI module, always installed.** Edit this to mod the core. |
+| `design/modulos/*.json` | Optional modules: player, no traps, more suspects, fewer civilians, SWAT collision. |
 | `design/DISENO.md` | The design: every value and the reason behind it (Spanish). |
 | `tools/scripts/` | Build scripts (see below). |
 | `plus/RoNBlackPlus/` | RoN Black Plus: C++ source and default `config.ini`. |
@@ -30,10 +29,11 @@ The repository holds the **recipe**, not the built mod. Game files are never com
 
 | Script | Does |
 |---|---|
-| `extraer-base.ps1` | Extracts the vanilla files the mod changes from your game into `work\base_actual`. |
-| `build.ps1` | Builds one pak from a change table. |
-| `build-all.ps1` | Builds the 8 option combinations and the collision pak. |
+| `extraer-base.ps1` | Extracts the vanilla files the mod changes (difficulty INIs, assets) from your game into `work\base_actual`. |
+| `build.ps1` | Builds one pak from one or more modules. |
+| `build-all.ps1` | Builds one pak per combination of optional modules. |
 | `build-fomod.ps1` | Packs the installer zip for Vortex / Mod Organizer 2. |
+| `modulos.ps1` | Shared module list for `build-all` and `build-fomod`. |
 | `tojson-all.ps1` | Exports game assets to JSON with UAssetGUI, to read them. |
 | `diff-json.ps1` | Compares two exported assets (vanilla vs modded). |
 | `setup-plus.ps1`, `env-plus.ps1` | Prepare the C++ toolchain for Plus. |
@@ -53,15 +53,15 @@ pwsh -File tools\scripts\extraer-base.ps1 -Juego "C:\...\steamapps\common\Ready 
 
 ## RoN Black: change a value
 
-1. Edit `design/cambios.json`.
+1. Edit the module it belongs to in `design/modulos/` (AI values in `ia.json`, player values in `jugador.json`).
 2. Build:
    ```powershell
-   pwsh -File tools\scripts\build.ps1
+   pwsh -File tools\scripts\build.ps1 -Modulos design\modulos\ia.json,design\modulos\jugador.json -PakName pakchunk99-Mods_RoNBlack_Jugador_P
    ```
-   Output: `release\pakchunk99-Mods_RoNBlack_P.pak`.
-3. Copy the pak into `Ready Or Not\ReadyOrNot\Content\Paks\~mods\` (remove any other `pakchunk99-Mods_RoNBlack*` pak first) and play on CASUAL+, STANDARD+ or HARD+.
+   Output: `release\pakchunk99-Mods_RoNBlack_Jugador_P.pak`. Without `-Modulos` it builds the AI only.
+3. Copy the pak into `Ready Or Not\ReadyOrNot\Content\Paks\~mods\` (remove any other `pakchunk99-Mods_RoNBlack*` pak first) and play on any difficulty.
 
-Example: give the player 250 health on STANDARD+.
+Example: give the player 250 health on Standard (`jugador.json`).
 
 ```json
 "ini": {
@@ -69,24 +69,41 @@ Example: give the player 250 health on STANDARD+.
 }
 ```
 
-For a release with every option, run `build-all.ps1` and then `build-fomod.ps1 -Version x.y.z`.
+For a release with every combination, run `build-all.ps1` and then `build-fomod.ps1 -Version x.y.z`.
 
-## The change table (`cambios.json`)
+## The modules (`design/modulos/`)
 
-It has four parts.
+Each module is a change table. `build.ps1` merges the ones you pass into one pak. Two modules can't give different values to the same key: the build stops with an error instead of picking one.
+
+### `modulo`: installer data
+
+```json
+"modulo": {
+  "flag": "SinTrampas", "orden": 2, "recomendado": "No",
+  "nombre": "Door traps / Trampas",
+  "si": "No traps / Sin trampas", "no": "Vanilla traps / Trampas normales",
+  "descSi": "EN: ...", "descNo": "EN: ..."
+}
+```
+
+- `ia.json` has `{ "obligatorio": true }`: it goes into every pak.
+- Optional modules need every field above. `flag` is the name added to the pak, `orden` its place in the name and in the installer, `recomendado` which answer the installer suggests (`"Si"` or `"No"`).
+- **A new module is just a new JSON file:** `build-all.ps1` and `build-fomod.ps1` pick it up. Each optional module doubles the number of paks.
+
+Besides `modulo`, a table has up to four parts.
 
 ### `ini`: difficulty settings
 
 ```json
 "ini": {
-  "all":      { "SwatHealth": "250.0", "BombTimer": "*1.25" },
-  "Casual":   { "PlayerHealth": "210.0" },
-  "Standard": { "PlayerHealth": "210.0" },
+  "Casual":   { "SwatAccuracy": "2.4" },
+  "Standard": { "SwatAccuracy": "2.7" },
+  "Hard":     { "SwatAccuracy": "3.0" }
   "Hard":     { "PlayerHealth": "200.0" }
 }
 ```
 
-- `all` applies to the three difficulties; `Casual` / `Standard` / `Hard` to one. They are written into the mod's own difficulty files (CASUAL+, STANDARD+, HARD+); the vanilla ones are untouched.
+- `all` applies to the three difficulties; `Casual` / `Standard` / `Hard` to one. They are written into the game's own difficulty files.
 - **A plain value** (`"250.0"`) is written as-is into `[Global]`. Missions that set their own value keep it.
 - **A multiplier** (`"*1.25"`) multiplies the vanilla value, in `[Global]` **and** in every mission that overrides that key.
 - **Suffix `r`** rounds to a whole number (`"*1.4r"`). Rounding never turns a non-zero value into 0.
@@ -108,7 +125,8 @@ It has four parts.
 ```
 
 - A profile is a set of keys. `maps` says which maps use it; the keys are written into every section of that map (`RoN_<Map>_...`).
-- `profileOffset` adds a per-difficulty amount to a profile key (above: suspects aim worse on CASUAL+, better on HARD+).
+- `profileOffset` adds a per-difficulty amount to a profile key (above: suspects aim worse on Casual, better on Hard).
+- Plus's suspect-reaction prototype reads `maps` too: `build-plus.ps1` generates `plus/RoNBlackPlus/src/Mapas.generado.hpp` from it, so there is no copy to keep in sync.
 
 ### `assets`: game assets
 
@@ -132,14 +150,6 @@ It has four parts.
 - `"*x"` multiplies; any other value is written as-is (numbers, `true` / `false`).
 - A first-level property missing in the vanilla asset is inserted, in the order the `.usmap` schema gives.
 - **A new asset in the table** also needs extracting: run `extraer-base.ps1` again (it reads the table).
-
-### Variants
-
-Files in `design/variantes/` are small tables with an `ini` part. `build.ps1 -Extra a.json,b.json` merges them over the main table. `build-all.ps1` builds every combination.
-
-```json
-{ "ini": { "all": { "MaxTraps*": "*0r" } } }
-```
 
 ## Finding what to change
 
@@ -172,6 +182,7 @@ Plus is a C++ mod for **UE4SS 4.0.0**. It talks to the game **by reflection** (c
 | `src/Escuadra.hpp/.cpp` | Shared state of the AI SWAT team (members, calm time, current activity) and of other AI characters. |
 | `src/Enfriamiento.hpp` | Per-character cooldown, so orders aren't repeated while an animation plays. |
 | `src/Log.hpp` | `Log::info`, `Log::aviso` (warning), `Log::detalle` (only with `LogDetallado = 1`). |
+| `src/Medicion.hpp` | Measures how long each feature takes on the game thread; with `LogDetallado = 1` the log shows the average and maximum every minute. |
 | `src/features/Arrestos.cpp` | Assisted arrests and evidence. |
 | `src/features/Armas.cpp` | Tactical reload, back to the primary. |
 | `src/features/Combate.cpp` | Reaction under fire, line of fire, hostage-takers. |
@@ -308,9 +319,8 @@ El repositorio guarda la **receta**, no el mod compilado. Los archivos del juego
 
 | Ruta | Qué es |
 |---|---|
-| `design/cambios.json` | **Todos los valores que cambia RoN Black.** Edítalo para modificar el núcleo. |
-| `design/cambios-colision15.json` | El pak opcional de colisión SWAT más fina. |
-| `design/variantes/*.json` | Opciones del instalador (sin trampas, más sospechosos, menos civiles). |
+| `design/modulos/ia.json` | **El módulo de IA, siempre instalado.** Edítalo para modificar el núcleo. |
+| `design/modulos/*.json` | Módulos opcionales: jugador, sin trampas, más sospechosos, menos civiles, colisión SWAT. |
 | `design/DISENO.md` | El diseño: cada valor y su razón. |
 | `tools/scripts/` | Scripts de compilación. |
 | `plus/RoNBlackPlus/` | RoN Black Plus: código C++ y `config.ini` por defecto. |
@@ -319,10 +329,11 @@ El repositorio guarda la **receta**, no el mod compilado. Los archivos del juego
 
 | Script | Hace |
 |---|---|
-| `extraer-base.ps1` | Extrae de tu juego a `work\base_actual` los archivos originales que cambia el mod. |
-| `build.ps1` | Compila un pak a partir de una tabla de cambios. |
-| `build-all.ps1` | Compila las 8 combinaciones de opciones y el pak de colisión. |
+| `extraer-base.ps1` | Extrae de tu juego a `work\base_actual` los archivos originales que cambia el mod (INI de dificultad y assets). |
+| `build.ps1` | Compila un pak con uno o varios módulos. |
+| `build-all.ps1` | Compila un pak por cada combinación de módulos opcionales. |
 | `build-fomod.ps1` | Arma el zip del instalador para Vortex / Mod Organizer 2. |
+| `modulos.ps1` | Lista de módulos que comparten `build-all` y `build-fomod`. |
 | `tojson-all.ps1` | Exporta assets del juego a JSON con UAssetGUI, para leerlos. |
 | `diff-json.ps1` | Compara dos assets exportados (original contra modificado). |
 | `setup-plus.ps1`, `env-plus.ps1` | Preparan las herramientas de C++ para Plus. |
@@ -342,16 +353,20 @@ pwsh -File tools\scripts\extraer-base.ps1 -Juego "C:\...\steamapps\common\Ready 
 
 ### RoN Black: cambiar un valor
 
-1. Edita `design/cambios.json`.
-2. Compila con `pwsh -File tools\scripts\build.ps1`. Sale `release\pakchunk99-Mods_RoNBlack_P.pak`.
-3. Cópialo a `Ready Or Not\ReadyOrNot\Content\Paks\~mods\` (quita antes cualquier otro `pakchunk99-Mods_RoNBlack*`) y juega en CASUAL+, STANDARD+ o HARD+.
+1. Edita el módulo al que pertenece en `design/modulos/` (la IA en `ia.json`, el jugador en `jugador.json`).
+2. Compila: `pwsh -File tools\scripts\build.ps1 -Modulos design\modulos\ia.json,design\modulos\jugador.json -PakName pakchunk99-Mods_RoNBlack_Jugador_P`. Sin `-Modulos` compila solo la IA.
+3. Copia el pak a `Ready Or Not\ReadyOrNot\Content\Paks\~mods\` (quita antes cualquier otro `pakchunk99-Mods_RoNBlack*`) y juega en cualquier dificultad.
 
-Para una versión con todas las opciones: `build-all.ps1` y luego `build-fomod.ps1 -Version x.y.z`.
+Para una versión con todas las combinaciones: `build-all.ps1` y luego `build-fomod.ps1 -Version x.y.z`.
 
-### La tabla de cambios (`cambios.json`)
+### Los módulos (`design/modulos/`)
+
+Cada módulo es una tabla de cambios; `build.ps1` junta los que le pases en un solo pak. Dos módulos no pueden dar valores distintos a la misma clave: la compilación se detiene con un error en vez de elegir uno.
+
+**`modulo`, datos del instalador:** `ia.json` lleva `{ "obligatorio": true }` y va en todos los paks. Los opcionales llevan `flag` (el nombre que se añade al pak), `orden` (su sitio en el nombre y en el instalador), `recomendado` (`"Si"` o `"No"`), `nombre`, `si`, `no`, `descSi` y `descNo`. **Un módulo nuevo es solo un JSON nuevo:** `build-all.ps1` y `build-fomod.ps1` lo recogen solos. Cada opcional duplica el número de paks.
 
 **`ini`, ajustes de dificultad:**
-- `all` vale para las tres dificultades; `Casual` / `Standard` / `Hard`, para una. Se escriben en las dificultades del mod (CASUAL+, STANDARD+, HARD+); las originales no se tocan.
+- `all` vale para las tres dificultades; `Casual` / `Standard` / `Hard`, para una. Se escriben en las dificultades del propio juego.
 - **Un valor fijo** (`"250.0"`) se escribe tal cual en `[Global]`. Las misiones que fijan su propio valor lo conservan.
 - **Un multiplicador** (`"*1.25"`) multiplica el valor original, en `[Global]` **y** en cada misión que sobrescriba esa clave.
 - **El sufijo `r`** redondea a entero (`"*1.4r"`); nunca deja en 0 algo que no lo era.
@@ -359,6 +374,8 @@ Para una versión con todas las opciones: `build-all.ps1` y luego `build-fomod.p
 - Los structs van en sintaxis de Unreal: `"(X=10.0,Y=15.0)"`.
 
 **`profiles`, `maps` y `profileOffset`, sospechosos por mapa:** un perfil es un grupo de claves; `maps` dice qué mapas lo usan y se escribe en cada sección del mapa (`RoN_<Mapa>_...`). `profileOffset` suma una cantidad por dificultad a una clave del perfil.
+
+El prototipo de reacción de Plus también usa `maps`: `build-plus.ps1` genera con ellos `plus/RoNBlackPlus/src/Mapas.generado.hpp`, así que no hay que copiarlos a mano.
 
 **`assets`, archivos del juego:**
 - La clave es la ruta del asset sin extensión.
@@ -368,7 +385,6 @@ Para una versión con todas las opciones: `build-all.ps1` y luego `build-fomod.p
 - Si una propiedad de primer nivel falta en el original, se inserta en el orden del `.usmap`.
 - **Un asset nuevo en la tabla** también hay que extraerlo: vuelve a ejecutar `extraer-base.ps1`.
 
-**Variantes:** los archivos de `design/variantes/` son tablas pequeñas con una parte `ini`. `build.ps1 -Extra a.json,b.json` las suma a la tabla principal.
 
 ### Encontrar qué cambiar
 
@@ -393,6 +409,7 @@ Plus es un mod C++ para **UE4SS 4.0.0**. Habla con el juego **por reflexión** (
 | `src/Escuadra.hpp/.cpp` | Estado compartido del equipo SWAT y de los demás personajes de IA. |
 | `src/Enfriamiento.hpp` | Espera por personaje para no repetir órdenes. |
 | `src/Log.hpp` | `Log::info`, `Log::aviso`, `Log::detalle` (solo con `LogDetallado = 1`). |
+| `src/Medicion.hpp` | Mide cuánto tarda cada función en el hilo del juego; con `LogDetallado = 1` el log muestra la media y el máximo cada minuto. |
 | `src/features/*.cpp` | Cada función: arrestos, armas, combate, sospechosos, movimiento. |
 
 Cada archivo empieza con un comentario que explica qué hace y por qué.

@@ -1,13 +1,17 @@
-# Compila el pak principal en sus 8 combinaciones de variantes y el pak opcional de colisión.
-# Cada combinación es un pak completo: solo se instala uno de los pakchunk99-Mods_RoNBlack*.
+# Compila un pak por cada combinación de módulos opcionales (design\modulos\*.json).
+# Cada pak es completo (obligatorios + los opcionales elegidos): solo se instala uno de los
+# pakchunk99-Mods_RoNBlack*. Los módulos tocan los mismos archivos (INI de dificultad, asset del SWAT),
+# por eso no pueden ir en paks separados.
 $ErrorActionPreference = 'Stop'
-$b = "$PSScriptRoot\build.ps1"
-$v = [ordered]@{ SinTrampas = 'design\variantes\sin-trampas.json'; MasSospechosos = 'design\variantes\mas-sospechosos.json'; MenosCiviles = 'design\variantes\menos-civiles.json' }
-$nombres = @($v.Keys)
-for ($m = 0; $m -lt 8; $m++) {
-  $sel = @(for ($i = 0; $i -lt 3; $i++) { if ($m -band (1 -shl $i)) { $nombres[$i] } })
-  $pak = if ($sel) { "pakchunk99-Mods_RoNBlack_$($sel -join '_')_P" } else { 'pakchunk99-Mods_RoNBlack_P' }
-  "== $pak"
-  & $b -PakName $pak -Extra @($sel | ForEach-Object { $v[$_] }) | Select-String 'bytes'
+$T = (Resolve-Path "$PSScriptRoot\..\..").Path
+. "$PSScriptRoot\modulos.ps1"
+$m = Get-Modulos $T
+$combinaciones = 1 -shl $m.Opcionales.Count
+# Quitar paks viejos de RoN Black para que release\ solo tenga los de esta compilación.
+Get-ChildItem "$T\release" -Filter 'pakchunk99*-Mods_RoNBlack*.pak' -ErrorAction SilentlyContinue | Remove-Item
+for ($i = 0; $i -lt $combinaciones; $i++) {
+  $sel = Get-Seleccion $m.Opcionales $i
+  $pak = Get-NombrePak $sel
+  "== [$($i + 1)/$combinaciones] $pak"
+  & "$PSScriptRoot\build.ps1" -PakName $pak -Modulos (@($m.Obligatorios.Archivo) + @($sel.Archivo)) | Select-String 'bytes|caché|Dos módulos'
 }
-& $b -Cambios design\cambios-colision15.json -PakName pakchunk9999-Mods_RoNBlack_ColisionSWAT15_P | Select-String 'bytes'

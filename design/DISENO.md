@@ -6,7 +6,7 @@ Los valores entre paréntesis son los del juego vanilla; "1358" indica el valor 
 
 ---
 
-## 1. Jugador y daño
+## 1. Jugador y daño (módulo Jugador, salvo `SwatHealth`, que va en IA)
 
 | Parámetro | Casual | Standard | Hard | Razón |
 |---|---|---|---|---|
@@ -65,7 +65,7 @@ Los valores entre paréntesis son los del juego vanilla; "1358" indica el valor 
 |---|---|---|---|---|---|
 | `SwatSightStimulusReactionTime` | 0.07 | 0.07 | 0.08 | 0.1 | Reaccionan un poco antes al ver una amenaza. |
 | `SwatAccuracy` (grados, menor = mejor) | **2.4** | **2.7** | **3.0** | 3.2 / 3.5 / 3.2 | Mejor puntería. En Hard ayudan menos, para que el reto sea tuyo. |
-| `SWATRequiredTimeSpentOnTarget` | 0.03 | 0.04 | 0.04 | 0.03 / 0.05 / 0.05 | Disparan antes tras fijar el blanco. |
+| `SWATRequiredTimeSpentOnTarget` | 0.05 | 0.05 | 0.05 | 0.03 / 0.05 / 0.05 | Igual que vanilla en Standard y Hard. Era 0.03-0.04, pero con frames más largos que ese tiempo (menos de ~30 FPS) el SWAT disparaba pese al bloqueo de "inocente en la línea de tiro" de Plus (comprobado en partida a 28 FPS, 2026-12-11). Con 0.05 el bloqueo aguanta hasta ~20 FPS. |
 | `SwatTrackLastKnownPositionTime` | 12 | 12 | 12 | 5 | Vigilan más tiempo la última posición del sospechoso. |
 
 **Colisión (capsule de `CyberneticsSwat_V2`)**
@@ -125,33 +125,38 @@ Idea: los sospechosos se cubren más **y se mueven**. No acampan.
 | `ExplosionDamageDelay` | **0.7 s** (0; la propiedad existe en el esquema, falta comprobar en partida que retrasa el daño) | Una mecha corta: un instante para tirarte al suelo o alejarte. Va con la filosofía del mod de poder reaccionar. |
 | Daño y radio | sin cambio (400 · 5–12 m) | Dentro del radio interior sigue matando. |
 
-## 5. Dificultad general y opciones del instalador
+## 5. Módulos e instalador (reorganizado 2026-12-11)
 
-| Opción | Contenido |
-|---|---|
-| **Estándar** (recomendada) | Todo lo de arriba, con las trampas vanilla del juego. |
-| **Sin trampas** | `MaxTraps` y `MaxTrapsPrePlaced` = 0 en todas las misiones (`design/variantes/sin-trampas.json`). |
-| **Más sospechosos** | `MinSuspects*` y `MaxSuspects*` ×1.4 redondeado, también por grupo de spawn, para 4 o más jugadores (`mas-sospechosos.json`). |
-| **Menos civiles** | `MinCivilians*` y `MaxCivilians*` ×0.4 redondeado (`menos-civiles.json`), sin bajar nunca de 1 donde había civiles (p. ej. Island conserva su único civil). La INI no distingue civiles objetivo. |
+RoN Black es **solo IA** y cambia las dificultades del propio juego (Casual, Standard, Hard). Desde la 0.2.0 ya no hay dificultades propias (CASUAL+, STANDARD+, HARD+): añadían columnas en blanco en el Modo Comandante y obligaban a tocar `DefaultGame.ini` para que salieran las calificaciones. Para jugar vanilla se desactiva el mod.
 
-**Extras opcionales:**
-- Colisión SWAT reducida (radio 15).
-- Colisión SWAT muy reducida (radio 13).
-- Solo SWAT: percepción y colisión sin tocar sospechosos ni dificultad.
+Cada módulo es un archivo en `design/modulos/`:
 
-**Estructura (decidida 2026-12-09):** el mod se divide en dos partes.
+| Módulo | Archivo | Contenido |
+|---|---|---|
+| **IA** (siempre) | `ia.json` | Todo lo de las secciones 2 a 4, `SwatHealth`, el giro SWAT y la moral por brecha y los tiempos de bomba y tirador. |
+| **Jugador** | `jugador.json` | `PlayerHealth`, `DamageCap` y `Bandages` (sección 1). |
+| **Sin trampas** | `sin-trampas.json` | `MaxTraps` y `MaxTrapsPrePlaced` = 0 en todas las misiones. |
+| **Más sospechosos** | `mas-sospechosos.json` | `MinSuspects*` y `MaxSuspects*` ×1.4 redondeado, también por grupo de spawn, para 4 o más jugadores. |
+| **Menos civiles** | `menos-civiles.json` | `MinCivilians*` y `MaxCivilians*` ×0.4 redondeado, sin bajar nunca de 1 donde había civiles (p. ej. Island conserva su único civil). La INI no distingue civiles objetivo. |
+| **Colisión SWAT** (recomendado) | `colision-swat.json` | Radio de la cápsula SWAT 20 → 15. |
+
+**Por qué un solo pak por combinación:** los módulos cambian los mismos archivos (las 3 INI de dificultad; la IA y la colisión, el mismo asset del SWAT). Un archivo solo lo puede reemplazar un pak, así que `build.ps1` junta los módulos elegidos y `build-all.ps1` compila todas las combinaciones (5 opcionales = 32 paks). Si dos módulos dan valores distintos a la misma clave, la compilación falla en vez de elegir uno.
+
+**FOMOD** (`tools/scripts/build-fomod.ps1` → `dist\RoN-Black-<versión>.zip`): una pregunta Sí/No por módulo opcional, generada desde el bloque `modulo` de cada JSON. Cada respuesta pone una flag y el instalador copia el único pak de esa combinación.
+
+**Ideas sin hacer:** colisión SWAT muy reducida (radio 13); un módulo "solo SWAT".
+
+**Estructura (decidida 2026-12-09):**
 - **RoN Black (núcleo):** solo paks + instalador FOMOD. Si un parche lo rompe, se regenera desde los archivos vanilla nuevos con `build-all.ps1`.
 - **RoN Black Plus (opcional):** UE4SS. Si un parche rompe UE4SS, solo se pierden los extras.
-
-**FOMOD** (`tools/scripts/build-fomod.ps1` → `dist\RoN-Black-<versión>.zip`): tres preguntas Sí/No (trampas, sospechosos, civiles) y el extra de colisión. Cada respuesta pone una flag y el instalador copia el único pak principal de esa combinación.
-
 ## 6. Técnica / optimización
 
-- **Las INI se generan por script:** se parte de la vanilla y se aplica una tabla de cambios (`design/cambios.json`). Así, cuando el juego se actualice, se regenera todo en un minuto, sin fusiones a mano.
-- **Solo se tocan 8 assets:** 3 materiales de armadura, el controlador SWAT, el personaje SWAT, 2 acciones de cobertura y el chaleco bomba. Los cascos quedan vanilla. Menos assets significa menos riesgo de crash tras un parche.
+- **Las INI se generan por script:** se parte de la vanilla y se aplica una tabla de cambios (`design/modulos/*.json`). Así, cuando el juego se actualice, se regenera todo en un minuto, sin fusiones a mano.
+- **Solo se tocan 5 assets:** el controlador SWAT, el personaje SWAT, 2 acciones de cobertura y el chaleco bomba (la armadura quedó vanilla, sección 2). Los cascos quedan vanilla. Menos assets significa menos riesgo de crash tras un parche.
+- **Sin `DefaultGame.ini`:** desde la 0.2.0 el mod usa las dificultades del juego, así que las calificaciones de misión funcionan sin tocar `DifficultyOrder` (la 0.1.1 lo parcheaba para CASUAL+/STANDARD+/HARD+).
 - **No se tocan las DataTables de sospechosos.** Toda la personalidad va por INI, que no se rompe con los cambios de índices de los parches.
 
-**Giro SWAT** (valores vanilla leídos en partida con UE4SS el 2026-12-09; en `work\valores-vanilla-swat.txt`). Se ponen en `CyberneticsSwat_V2`; el pak de colisión opcional los repite porque reemplaza el mismo archivo.
+**Giro SWAT** (valores vanilla leídos en partida con UE4SS el 2026-12-09; en `work\valores-vanilla-swat.txt`). Se ponen en `CyberneticsSwat_V2`; el módulo de colisión se junta con ellos en el mismo asset.
 
 | Propiedad | Nuevo (vanilla) |
 |---|---|
@@ -162,15 +167,14 @@ Idea: los sospechosos se cubren más **y se mueven**. No acampan.
 
 Todo ×1.5: giran más rápido sin verse robóticos. `RotationRate` vale 0 y no se usa (la rotación va por las propiedades de arriba).
 
-## Estado de la compilación (2026-12-09)
+## Estado de la compilación (2026-12-11)
 
-Todo sale de `design/cambios.json` con `tools/scripts/build.ps1`.
+Todo sale de `design/modulos/*.json` con `tools/scripts/build.ps1` (un pak) o `build-all.ps1` (todas las combinaciones). Los assets convertidos se guardan en `work\build\_cache`, indexados por el asset original y sus cambios: cada asset distinto se convierte una sola vez (las 32 combinaciones tardan ~20 s).
 
 | Pak | Contenido |
 |---|---|
-| `pakchunk99-Mods_RoNBlack_P.pak` | 3 dificultades propias (`RoNBlack1Casual/2Standard/3HardDifficulty.ini`, etiquetas `Difficulty.RoNBlack*`; en el menú CASUAL+, STANDARD+, HARD+) + controlador SWAT, 2 acciones de cobertura y chaleco bomba. Las dificultades vanilla no se tocan (los assets sí afectan a todas). |
-| `pakchunk99-Mods_RoNBlack_P-INI\` | Las mismas 3 INI sueltas, para copiar a `<juego>\ReadyOrNot\Config\Difficulties` si el juego no las lee desde el pak. |
-| `pakchunk9999-Mods_RoNBlack_ColisionSWAT15_P.pak` | Opcional: radio de colisión SWAT 15 (`design/cambios-colision15.json`). |
+| `pakchunk99-Mods_RoNBlack_P.pak` | Solo IA: las 3 INI de dificultad del juego + controlador SWAT, personaje SWAT (giro), 2 acciones de cobertura y chaleco bomba. |
+| `pakchunk99-Mods_RoNBlack_<Modulos>_P.pak` | Lo mismo más los módulos del nombre, en el orden `Jugador`, `SinTrampas`, `MasSospechosos`, `MenosCiviles`, `ColisionSWAT`. |
 
 Valores de los añadidos que entraron:
 
@@ -184,12 +188,12 @@ Valores de los añadidos que entraron:
 
 **Quedó fuera por ahora:**
 - `LowReadyDistance`: en vanilla vale 3.4e38 (el máximo de un float, o sea "sin límite"); no está claro qué haría bajarlo, así que no se toca.
-- Colisión 13 (la 15 sí está). Las 3 variantes se compilan en 8 combinaciones con `tools/scripts/build-all.ps1`: un pak completo por combinación, se instala solo uno.
+- Colisión 13 (la 15 sí está, como módulo).
 - Hotel solo tiene sección propia en Standard; en Casual y Hard usa los valores globales.
 
 ## Pendiente de decidir
 
-- [x] Nombre del mod: **RoN Black** (antes "RoN AI"). Dificultades en el menú: CASUAL+, STANDARD+, HARD+.
+- [x] Nombre del mod: **RoN Black** (antes "RoN AI"). Usa las dificultades del juego (las propias CASUAL+/STANDARD+/HARD+ se quitaron en 0.2.0).
 - [ ] Asignación de perfiles por mapa.
 - [ ] Valores de esta tabla (cualquier número se puede mover).
 
@@ -198,7 +202,7 @@ Valores de los añadidos que entraron:
 ## Añadidos (decididos 2026-12-09)
 
 **RoN Black (paks), además de todo lo anterior:**
-- Dificultades propias junto a las vanilla: CASUAL+, STANDARD+, HARD+. Comprobado 2026-12-09: el juego las carga desde el pak.
+- ~~Dificultades propias junto a las vanilla~~ (quitadas en 0.2.0: ver sección 5).
 - Sospechosos menos omniscientes: menos tiempo siguiendo tu última posición y reacción al sonido menos precisa.
 - Más fallos al disparar en movimiento.
 - Más tiempo en misiones con reloj (bomba, tirador activo), para compensar la cobertura táctica.
@@ -222,4 +226,4 @@ Valores de los añadidos que entraron:
 
 Referencia vista (no copiada): SWAT Unleashed solo reacciona estando quieto (girar, agacharse, aviso por radio) y se cubre solo por orden.
 
-**Mod aparte (futuro):** RoN Recoil, ver `design/RECOIL.md`.
+**Mod aparte:** RoN Black Recoil, en su propio repositorio (https://github.com/AXC000001/RoN-Black-Recoil). El retroceso para la IA se probó y se descartó.

@@ -4,6 +4,7 @@
 #include <Windows.h>
 
 #include <filesystem>
+#include <format>
 #include <fstream>
 #include <string>
 
@@ -15,6 +16,7 @@
 #include "Escuadra.hpp"
 #include "Funcion.hpp"
 #include "Log.hpp"
+#include "Medicion.hpp"
 
 using namespace RC;
 using namespace RC::Unreal;
@@ -56,12 +58,17 @@ namespace RoNBlack
         float m_acumulado = 0.0f;
 
         static constexpr float kPaso = 0.25f; // las decisiones de IA no necesitan correr cada frame
+        static constexpr float kInforme = 60.0f; // segundos de partida entre informes de coste
+
+        std::vector<Medida> m_medidas; // una por función, en el mismo orden que m_funciones
+        Medida m_medida_paso, m_medida_frame, m_medida_escuadra;
+        float m_informe = 0.0f;
 
     public:
         RoNBlackPlus()
         {
             ModName = STR("RoNBlackPlus");
-            ModVersion = STR("0.2.1");
+            ModVersion = STR("0.3.2");
             ModDescription = STR("RoN Black Plus - SWAT and suspect AI improvements");
             ModAuthors = STR("AXC000001");
 
@@ -74,8 +81,9 @@ namespace RoNBlack
             // si está activo, se apagan nuestras funciones de SWAT para no pelear por las mismas decisiones.
             if (c.activo && mod_activo(mods, "RonCommandNative"))
             {
-                Log::aviso(STR("SWAT Unleashed esta activo: se desactivan las funciones de SWAT de RoN Black Plus para evitar conflictos."));
+                Log::aviso(STR("SWAT Unleashed esta activo: se desactivan las funciones de SWAT y los arrestos de RoN Black Plus para evitar conflictos."));
                 c.recargaActiva = c.principalActivo = c.reaccionActiva = c.rehenesActivo = c.puntoActivo = false;
+                c.arrestos = ModoArrestos::Vanilla; // también da órdenes de arresto a los SWAT
             }
 
             establecer_config(c);
@@ -107,6 +115,8 @@ namespace RoNBlack
                 m_funciones.push_back(std::move(f));
             }
 
+            m_medidas.resize(m_funciones.size());
+
             Hook::RegisterLoadMapPostCallback(
                 [this](auto&, auto*, auto&, auto, auto*, auto&) {
                     Escuadra::reiniciar();
@@ -123,9 +133,27 @@ namespace RoNBlack
                     {
                         const float paso = m_acumulado;
                         m_acumulado = 0.0f;
-                        Escuadra::actualizar(paso);
-                        for (auto& f : m_funciones) f->tick(paso);
+                        {
+                            Cronometro c(m_medida_paso);
+                            {
+                                Cronometro ce(m_medida_escuadra);
+                                Escuadra::actualizar(paso);
+                            }
+                            if (Escuadra::mundo_nuevo())
+                            {
+                                Log::detalle(STR("Mision nueva: se reinicia el estado de las funciones"));
+                                for (auto& f : m_funciones) f->reiniciar();
+                            }
+                            for (std::size_t i = 0; i < m_funciones.size(); ++i)
+                            {
+                                Cronometro cf(m_medidas[i]);
+                                m_funciones[i]->tick(paso);
+                            }
+                        }
+                        m_informe += paso;
+                        if (m_informe >= kInforme) informar();
                     }
+                    Cronometro c(m_medida_frame);
                     for (auto& f : m_funciones) f->cada_frame();
                 },
                 {false, false, STR("RoNBlackPlus"), STR("Tick")});
@@ -134,6 +162,25 @@ namespace RoNBlack
         }
 
     private:
+        // Coste en el hilo del juego: media y máximo por paso (cada 0.25 s) y por frame.
+        auto informar() -> void
+        {
+            m_informe = 0.0f;
+            if (config().logDetallado)
+            {
+                StringType partes;
+                for (std::size_t i = 0; i < m_funciones.size(); ++i)
+                    partes += std::format(STR(", {} {:.0f}/{:.0f}"), m_funciones[i]->nombre(), m_medidas[i].media(), m_medidas[i].max_us);
+                Log::detalle(STR("Coste (us, media/max): paso {:.0f}/{:.0f}, cada frame {:.1f}/{:.0f} | Escuadra {:.0f}/{:.0f}{}"),
+                             m_medida_paso.media(), m_medida_paso.max_us, m_medida_frame.media(), m_medida_frame.max_us,
+                             m_medida_escuadra.media(), m_medida_escuadra.max_us, partes);
+            }
+            m_medida_paso.limpiar();
+            m_medida_frame.limpiar();
+            m_medida_escuadra.limpiar();
+            for (auto& m : m_medidas) m.limpiar();
+        }
+
         static auto to_wstring(const char* s) -> StringType
         {
             StringType r;

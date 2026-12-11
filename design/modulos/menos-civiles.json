@@ -1,0 +1,10 @@
+{
+  "modulo": {
+    "flag": "MenosCiviles", "orden": 4, "recomendado": "No",
+    "nombre": "Civilians / Civiles",
+    "si": "Fewer civilians / Menos civiles", "no": "Normal amount / Cantidad normal",
+    "descSi": "EN: Civilians x0.4 (rounded). A mission never drops below 1 civilian if it had any.\n\nES: Civiles x0.4 (redondeado). Una mision nunca baja de 1 civil si tenia alguno.",
+    "descNo": "EN: Same number of civilians as the game.\n\nES: Misma cantidad de civiles que el juego."
+  },
+  "ini": { "all": { "MinCivilians*": "*0.4r", "MaxCivilians*": "*0.4r" } }
+}

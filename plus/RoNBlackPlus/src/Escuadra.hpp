@@ -20,6 +20,9 @@ namespace RoNBlack::Escuadra
     auto reiniciar() -> void;
     auto miembros() -> std::vector<Miembro>&;
 
+    // ¿Los personajes están en un mundo distinto al de la consulta anterior? (misión nueva). Se consume al leerlo.
+    auto mundo_nuevo() -> bool;
+
     // Personajes de IA que no son SWAT (sospechosos y civiles), refrescados una vez por segundo.
     // Son referencias débiles: usar .Get() y comprobar nulo.
     auto otros() -> const std::vector<RC::Unreal::FWeakObjectPtr>&;

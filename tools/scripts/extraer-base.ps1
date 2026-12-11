@@ -5,7 +5,7 @@ param(
   [string]$Salida = "work\base_actual"
 )
 # Extrae de los paks del juego los archivos vanilla que el mod modifica: las 3 INI de dificultad y cada
-# asset (.uasset + .uexp) que aparece en las tablas de cambios (design\cambios*.json).
+# asset (.uasset + .uexp) que aparece en las tablas de cambios (design\modulos\*.json).
 # Uso: pwsh -File tools\scripts\extraer-base.ps1 -Juego "D:\Steam\steamapps\common\Ready Or Not"
 $ErrorActionPreference = 'Stop'
 $T = (Resolve-Path "$PSScriptRoot\..\..").Path
@@ -16,7 +16,7 @@ if (-not (Test-Path $pak)) { throw "No se encontró $pak" }
 
 $incluir = [Collections.Generic.List[string]]::new()
 foreach ($d in 'Casual', 'Standard', 'Hard') { $incluir.Add("ReadyOrNot/Config/Difficulties/${d}Difficulty.ini") }
-foreach ($tabla in Get-ChildItem "$T\design" -Filter 'cambios*.json') {
+foreach ($tabla in Get-ChildItem "$T\design\modulos" -Filter '*.json') {
   $c = Get-Content $tabla.FullName -Raw | ConvertFrom-Json -AsHashtable
   if (-not $c.assets) { continue }
   foreach ($a in $c.assets.Keys) {

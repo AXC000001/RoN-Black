@@ -2,6 +2,9 @@
 
 #include <algorithm>
 #include <limits>
+#include <utility>
+
+#include <Unreal/World.hpp>
 
 #include "Juego.hpp"
 
@@ -15,6 +18,8 @@ namespace RoNBlack::Escuadra
         std::vector<Miembro> g_miembros;
         std::vector<FWeakObjectPtr> g_otros;
         float g_refresco = 0.0f;
+        FWeakObjectPtr g_mundo;      // mundo de los personajes en la última búsqueda
+        bool g_mundo_nuevo = false;  // cambió desde la última consulta
 
         constexpr float kRefrescoLista = 1.0f;   // segundos entre búsquedas de personajes (recorrer el juego es caro)
         constexpr float kBalazoReciente = 2.0f;  // un balazo recibido hace menos de esto rompe la calma
@@ -26,6 +31,12 @@ namespace RoNBlack::Escuadra
             g_otros.clear();
             for (UObject* pj : Juego::todos(STR("CyberneticCharacter")))
             {
+                // El juego cambia de misión por "seamless travel" (sin LoadMap): el cambio se detecta aquí, por el mundo.
+                if (UObject* mundo = pj->GetWorld(); mundo && mundo != g_mundo.Get())
+                {
+                    g_mundo = FWeakObjectPtr(mundo);
+                    g_mundo_nuevo = true;
+                }
                 if (!Juego::es(pj, STR("SWATCharacter")))
                 {
                     g_otros.emplace_back(pj);
@@ -94,6 +105,8 @@ namespace RoNBlack::Escuadra
         g_otros.clear();
         g_refresco = 0.0f;
     }
+
+    auto mundo_nuevo() -> bool { return std::exchange(g_mundo_nuevo, false); }
 
     auto miembros() -> std::vector<Miembro>& { return g_miembros; }
     auto otros() -> const std::vector<FWeakObjectPtr>& { return g_otros; }

@@ -88,6 +88,9 @@ namespace RoNBlack::Juego
     // Función que devuelve un FVector sin parámetros (GetVelocity, GetActorForwardVector...).
     auto llamar_vector(UObject* o, const CharType* funcion) -> std::optional<Vec>;
 
+    // Función de un objeto por nombre (buscada una vez por clase y recordada).
+    auto funcion_de(UObject* objeto, const CharType* nombre) -> UFunction*;
+
     // Función del juego por ruta completa ("/Script/ReadyOrNot.Clase:Funcion"), para comprobar o cachear.
     auto funcion(const CharType* ruta) -> UFunction*;
 

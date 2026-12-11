@@ -4,7 +4,9 @@
 
 #include <algorithm>
 #include <cstdint>
+#include <format>
 #include <unordered_map>
+#include <unordered_set>
 #include <vector>
 
 #include "../Config.hpp"
@@ -13,6 +15,7 @@
 #include "../Funcion.hpp"
 #include "../Juego.hpp"
 #include "../Log.hpp"
+#include "../Medicion.hpp"
 
 using namespace RC;
 using namespace RC::Unreal;
@@ -87,6 +90,68 @@ namespace RoNBlack
             const float max = Juego::llamar_float(pj, STR("GetMaxHealth")).value_or(0.0f);
             return max > 0.0f ? Juego::llamar_float(pj, STR("GetCurrentHealth")).value_or(max) / max : 1.0f;
         }
+
+        // Comprueba si una reacción nuestra (cubrirse, reposicionarse) borra la orden que el jugador le dio al SWAT
+        // (mantener posición, apilarse, despejar...): anota su actividad antes y la vuelve a mirar unos segundos después.
+        class Vigilancia
+        {
+            struct Pendiente
+            {
+                FWeakObjectPtr ctrl;
+                FWeakObjectPtr pj;
+                StringType antes;
+                const CharType* que;
+                float quedan;
+            };
+            std::vector<Pendiente> m_pendientes;
+            static constexpr float kRevisar = 8.0f;
+
+            static auto cola(UObject* ctrl) -> StringType
+            {
+                Juego::Llamada l(ctrl, STR("GetActivityQueueAsString"));
+                if (!l || !l.ejecutar(ctrl)) return STR("?");
+                auto* s = static_cast<FString*>(l.valor_retorno());
+                return s && s->Len() > 0 ? StringType(**s) : StringType{};
+            }
+
+        public:
+            // Llamar ANTES de la reacción; devuelve la actividad que tenía.
+            auto antes(const Escuadra::Miembro& m) -> StringType { return config().logDetallado ? Escuadra::actividad(m) : StringType{}; }
+
+            // Llamar DESPUÉS de una reacción aceptada por el juego.
+            auto anotar(const Escuadra::Miembro& m, StringType antes, const CharType* que) -> void
+            {
+                if (!config().logDetallado) return;
+                UObject* ctrl = m.controlador.Get();
+                UObject* pj = m.personaje.Get();
+                if (!ctrl || !pj || antes.empty() || antes.find(STR("FallIn")) != StringType::npos || antes.find(STR("Fallin")) != StringType::npos ||
+                    antes.find(STR("CombatMove")) != StringType::npos || antes.find(STR("TakeCover")) != StringType::npos)
+                    return; // sin orden del jugador que proteger
+                Log::detalle(STR("Orden del jugador: {} tenia {} antes de '{}'; ahora {} (cola: {})"), pj->GetName(), antes, que, Escuadra::actividad(m),
+                             cola(ctrl));
+                m_pendientes.push_back({FWeakObjectPtr(ctrl), FWeakObjectPtr(pj), std::move(antes), que, kRevisar});
+            }
+
+            auto avanzar(float dt) -> void
+            {
+                std::erase_if(m_pendientes, [dt](Pendiente& p) {
+                    p.quedan -= dt;
+                    if (p.quedan > 0.0f) return false;
+                    UObject* ctrl = p.ctrl.Get();
+                    UObject* pj = p.pj.Get();
+                    if (!ctrl || !pj) return true;
+                    UObject* act = Juego::propiedad_objeto(ctrl, STR("CurrentActivity"));
+                    const StringType ahora = act ? act->GetClassPrivate()->GetName() : StringType{};
+                    const StringType en_cola = cola(ctrl);
+                    const bool conservada = ahora == p.antes || en_cola.find(p.antes) != StringType::npos;
+                    Log::detalle(STR("Orden del jugador: {} tras '{}' ({:.0f} s): {} {} (ahora {}, cola: {})"), pj->GetName(), p.que, kRevisar, p.antes,
+                                 conservada ? STR("CONSERVADA") : STR("PERDIDA"), ahora.empty() ? STR("ninguna") : ahora, en_cola);
+                    return true;
+                });
+            }
+
+            auto limpiar() -> void { m_pendientes.clear(); }
+        };
     } // namespace
 
     // ---------------------------------------------------------------------------------------------------------
@@ -113,6 +178,7 @@ namespace RoNBlack
         static constexpr double kEspalda = -0.25;       // coseno: el tirador está detrás
 
         Enfriamiento m_espera;
+        Vigilancia m_vigilancia;
         std::unordered_map<UObject*, Estado> m_estado;
 
     public:
@@ -127,6 +193,7 @@ namespace RoNBlack
         auto tick(float dt) -> void override
         {
             m_espera.avanzar(dt);
+            m_vigilancia.avanzar(dt);
             for (auto& m : Escuadra::miembros())
             {
                 UObject* pj = m.personaje.Get();
@@ -166,6 +233,7 @@ namespace RoNBlack
         auto reiniciar() -> void override
         {
             m_espera.limpiar();
+            m_vigilancia.limpiar();
             m_estado.clear();
         }
 
@@ -177,12 +245,15 @@ namespace RoNBlack
         auto retirarse(const Escuadra::Miembro& m, UObject* pj, UObject* combate, Estado& e, float vida) -> void
         {
             const CharType* como = nullptr;
+            auto antes = m_vigilancia.antes(m);
             if (movimiento(combate, STR("HardCoverCombatMove")))
                 como = STR("se retira a cobertura");
             else if (cubrirse(m.controlador.Get(), combate))
                 como = STR("se cubre donde esta");
             else if (movimiento(combate, STR("RepositionCombatMove")))
                 como = STR("sin cobertura cerca: sale de la linea de fuego");
+
+            if (como) m_vigilancia.anotar(m, std::move(antes), como);
 
             const bool agacho = !e.agachado_por_nosotros && agachar(pj, true);
             if (agacho) e.agachado_por_nosotros = true;
@@ -254,7 +325,9 @@ namespace RoNBlack
                 return;
             }
 
+            auto antes = m_vigilancia.antes(m);
             const bool sale = movimiento(combate, STR("RepositionCombatMove"));
+            if (sale) m_vigilancia.anotar(m, std::move(antes), STR("sale de la linea de fuego"));
             Log::detalle(STR("Bajo fuego: {} no ve al tirador, mira al origen{}"), pj->GetName(), sale ? STR(" y sale de la linea de fuego") : STR(""));
         }
     };
@@ -279,8 +352,23 @@ namespace RoNBlack
         };
 
         Enfriamiento m_espera;
+        Vigilancia m_vigilancia;
         std::vector<FWeakObjectPtr> m_sin_fuego;     // actividades de combate con el disparo retenido
         std::unordered_map<UObject*, bool> m_avisado; // SWAT -> ya se avisó en el log de que retiene el fuego
+        std::unordered_set<UObject*> m_captores_vistos;  // diagnóstico: captores ya anotados en el log
+        std::unordered_map<UObject*, int> m_casi;         // diagnóstico: SWAT -> último tramo de "casi en la línea" anotado
+
+        // Comprobación del bloqueo: si el cargador de un SWAT con el fuego retenido baja, disparó igualmente.
+        // Se anota también el frame más largo, porque el bloqueo se reinicia una vez por frame.
+        struct Cargador
+        {
+            FWeakObjectPtr arma;
+            float fraccion;
+        };
+        std::unordered_map<UObject*, Cargador> m_cargador; // SWAT retenido en el paso anterior -> su cargador entonces
+        double m_frame_max_ms = 0.0;
+        LARGE_INTEGER m_ultimo_frame{};
+        int m_disparos_retenidos = 0, m_pasos_retenidos = 0;
 
     public:
         auto nombre() const -> const CharType* override { return STR("Rehenes y civiles en la linea de tiro"); }
@@ -295,6 +383,8 @@ namespace RoNBlack
         auto tick(float dt) -> void override
         {
             m_espera.avanzar(dt);
+            m_vigilancia.avanzar(dt);
+            comprobar_bloqueo();
             m_sin_fuego.clear();
 
             // SWAT con un blanco vivo y amenazante.
@@ -323,24 +413,46 @@ namespace RoNBlack
                 if (UObject* inocente = en_la_linea(t.pj, t.blanco, inocentes))
                 {
                     m_sin_fuego.emplace_back(combate);
+                    if (config().logDetallado) m_cargador[t.pj] = cargador(t.pj);
                     if (!m_avisado[t.pj]) Log::detalle(STR("Linea de tiro: {} no dispara, {} esta en medio"), t.pj->GetName(), inocente->GetName());
                     m_avisado[t.pj] = true;
                 }
                 else
+                {
                     m_avisado[t.pj] = false;
+                    casi_en_la_linea(t.pj, t.blanco, inocentes);
+                }
 
                 // Captor con rehén: nadie lo enfrenta solo.
-                if (!Juego::llamar_bool(t.blanco, STR("IsTakingHostage")).value_or(false) || !m_espera.listo(t.pj)) continue;
+                if (!Juego::llamar_bool(t.blanco, STR("IsTakingHostage")).value_or(false)) continue;
                 const auto frente_al_captor = std::count_if(tiradores.begin(), tiradores.end(), [&](const Tirador& o) { return o.blanco == t.blanco; });
+                if (m_captores_vistos.insert(t.blanco).second)
+                    Log::detalle(STR("Rehenes: {} ve al captor {} ({} SWAT frente a el)"), t.pj->GetName(), t.blanco->GetName(), frente_al_captor);
+                if (!m_espera.listo(t.pj)) continue;
                 if (frente_al_captor > 1) continue;
                 m_espera.esperar(t.pj, kEsperaCaptor);
+                auto antes = m_vigilancia.antes(*t.m);
                 if (movimiento(combate, STR("HardCoverCombatMove")))
+                {
                     Log::detalle(STR("Rehenes: {} esta solo frente al captor {}, se cubre y espera apoyo"), t.pj->GetName(), t.blanco->GetName());
+                    m_vigilancia.anotar(*t.m, std::move(antes), STR("cubrirse frente al captor"));
+                }
             }
         }
 
         auto cada_frame() -> void override
         {
+            if (!m_sin_fuego.empty() && config().logDetallado)
+            {
+                LARGE_INTEGER ahora{}, f{};
+                QueryPerformanceCounter(&ahora);
+                QueryPerformanceFrequency(&f);
+                if (m_ultimo_frame.QuadPart)
+                    m_frame_max_ms = std::max(m_frame_max_ms, static_cast<double>(ahora.QuadPart - m_ultimo_frame.QuadPart) * 1000.0 / f.QuadPart);
+                m_ultimo_frame = ahora;
+            }
+            else
+                m_ultimo_frame.QuadPart = 0;
             alignas(16) std::uint8_t sin_parametros[16]{};
             for (auto& w : m_sin_fuego)
                 if (UObject* combate = w.Get()) combate->ProcessEvent(g_piezas.reiniciar_punteria, sin_parametros);
@@ -349,8 +461,44 @@ namespace RoNBlack
         auto reiniciar() -> void override
         {
             m_espera.limpiar();
+            m_vigilancia.limpiar();
             m_sin_fuego.clear();
             m_avisado.clear();
+            m_captores_vistos.clear();
+            m_casi.clear();
+            m_cargador.clear();
+            m_frame_max_ms = 0.0;
+            m_ultimo_frame.QuadPart = 0;
+        }
+
+    private:
+        static auto cargador(UObject* pj) -> Cargador
+        {
+            UObject* arma = Juego::llamar_objeto(pj, STR("GetEquippedWeapon"));
+            return {FWeakObjectPtr(arma), Juego::llamar_float(arma, STR("GetCurrentAmmoPercentage")).value_or(-1.0f)};
+        }
+
+        // Los SWAT anotados tuvieron el fuego retenido en cada frame desde el paso anterior: si su cargador bajó
+        // (con la misma arma), dispararon igualmente.
+        auto comprobar_bloqueo() -> void
+        {
+            if (m_cargador.empty()) return;
+            m_pasos_retenidos += static_cast<int>(m_cargador.size());
+            for (auto& [pj, antes] : m_cargador)
+            {
+                // Solo SWAT que siguen vivos: la clave es un puntero crudo y el personaje pudo desaparecer.
+                const bool vivo = std::any_of(Escuadra::miembros().begin(), Escuadra::miembros().end(), [pj](auto& m) { return m.personaje.Get() == pj; });
+                if (!vivo) continue;
+                const auto ahora = cargador(pj);
+                if (!ahora.arma.Get() || ahora.arma.Get() != antes.arma.Get() || antes.fraccion < 0.0f || ahora.fraccion >= antes.fraccion - 0.001f) continue;
+                ++m_disparos_retenidos;
+                Log::detalle(STR("Linea de tiro: {} DISPARO con el fuego retenido ({:.0f}% -> {:.0f}% del cargador; frame mas largo {:.1f} ms = {:.0f} FPS; "
+                                 "{} de {} pasos retenidos con disparo)"),
+                             pj->GetName(), antes.fraccion * 100.0f, ahora.fraccion * 100.0f, m_frame_max_ms,
+                             m_frame_max_ms > 0.0 ? 1000.0 / m_frame_max_ms : 0.0, m_disparos_retenidos, m_pasos_retenidos);
+            }
+            m_cargador.clear();
+            m_frame_max_ms = 0.0;
         }
 
     private:
@@ -368,6 +516,42 @@ namespace RoNBlack
                 if (auto p = Juego::posicion(o)) v.push_back({o, *p});
             }
             return v;
+        }
+
+        // Diagnóstico: un inocente cerca de la línea pero fuera del radio (para ver en partida por qué no se activó).
+        // Se anota por tramos de medio metro, solo cuando cambia el tramo.
+        auto casi_en_la_linea(UObject* pj, UObject* blanco, const std::vector<Inocente>& inocentes) -> void
+        {
+            if (!config().logDetallado || inocentes.empty()) return;
+            auto a = Juego::posicion(pj);
+            auto b = Juego::posicion(blanco);
+            if (!a || !b) return;
+            const auto linea = *b - *a;
+            const double largo2 = linea.punto(linea);
+            if (largo2 < 1.0) return;
+            UObject* cerca = nullptr;
+            double mejor = 250.0; // cm
+            for (auto& i : inocentes)
+            {
+                if (i.pj == blanco) continue;
+                const double t = (i.pos - *a).punto(linea) / largo2;
+                if (t <= 0.0 || t >= 1.0) continue;
+                const auto d = i.pos - (*a + linea * t);
+                if (std::abs(d.z) >= kAlturaMaxima) continue;
+                if (const double lado = d.plano().largo(); lado < mejor)
+                {
+                    mejor = lado;
+                    cerca = i.pj;
+                }
+            }
+            const int tramo = cerca ? static_cast<int>(mejor / 50.0) : -1;
+            if (auto& anterior = m_casi[pj]; anterior != tramo)
+            {
+                if (cerca)
+                    Log::detalle(STR("Linea de tiro: {} apunta a {}; {} pasa a {:.0f} cm de la linea (se retiene por debajo de {:.0f} cm)"), pj->GetName(),
+                                 blanco->GetName(), cerca->GetName(), mejor, kRadioLinea);
+                anterior = tramo;
+            }
         }
 
         // Primer inocente cerca del segmento SWAT -> blanco (sin contar al propio blanco), o nulo.

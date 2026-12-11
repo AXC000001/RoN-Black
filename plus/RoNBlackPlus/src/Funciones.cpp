@@ -9,6 +9,7 @@ namespace RoNBlack
     auto crear_rehenes() -> std::unique_ptr<Funcion>;
     auto crear_atascados() -> std::unique_ptr<Funcion>;
     auto crear_punto_avance() -> std::unique_ptr<Funcion>;
+    auto crear_reaccion_sospechosos() -> std::unique_ptr<Funcion>;
 
     auto registrar_funciones() -> std::vector<std::unique_ptr<Funcion>>
     {
@@ -20,6 +21,7 @@ namespace RoNBlack
         f.push_back(crear_rehenes());
         f.push_back(crear_atascados());
         f.push_back(crear_punto_avance());
+        f.push_back(crear_reaccion_sospechosos());
         return f;
     }
 } // namespace RoNBlack

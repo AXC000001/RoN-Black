@@ -1,11 +1,13 @@
 param(
-  [string]$Cambios = "design\cambios.json",
-  [string]$PakName = "pakchunk99-Mods_RoNBlack_P",
-  [string[]]$Extra = @()   # tablas extra (variantes) que se suman a ini.* de la principal
+  # Tablas de módulos (design\modulos\*.json) que se juntan en un solo pak. Dos módulos no pueden dar
+  # valores distintos a la misma clave: el pak saldría distinto según el orden, así que es un error.
+  [string[]]$Modulos = @('design\modulos\ia.json'),
+  [string]$PakName = "pakchunk99-Mods_RoNBlack_P"
 )
-# Construye un pak a partir de los archivos vanilla (work\base_actual) y una tabla de cambios (JSON).
+# Construye un pak a partir de los archivos vanilla (work\base_actual) y las tablas de cambios (JSON).
+# Modifica las dificultades del juego (Casual, Standard, Hard) y los assets indicados.
 #
-# Formato de la tabla:
+# Formato de cada tabla (el bloque "modulo" es para el instalador y aquí se ignora):
 #   ini.all / ini.Casual / ini.Standard / ini.Hard : { "Clave": valor }
 #       Un valor absoluto solo cambia [Global]: las misiones que fijan su propio valor lo conservan.
 #       valor "*1.25" multiplica el valor vanilla; cualquier otro valor se escribe tal cual.
@@ -24,13 +26,18 @@ $env:DOTNET_ROLL_FORWARD = "Major"
 $T = (Resolve-Path "$PSScriptRoot\..\..").Path
 $base = "$T\work\base_actual"; $stage = "$T\work\build\$PakName"; $tmp = "$T\work\build\_json_$PakName"
 $u = "$T\tools\UAssetGUI\UAssetGUI.exe"
-$c = Get-Content (Join-Path $T $Cambios) -Raw | ConvertFrom-Json -AsHashtable
-foreach ($x in @($Extra | ForEach-Object { $_ -split ',' } | Where-Object { $_ })) {
-  $e = Get-Content (Join-Path $T $x) -Raw | ConvertFrom-Json -AsHashtable
-  foreach ($sec in $e.ini.Keys) {
-    if (-not $c.ini[$sec]) { $c.ini[$sec] = @{} }
-    foreach ($k in $e.ini[$sec].Keys) { $c.ini[$sec][$k] = $e.ini[$sec][$k] }
+function Merge-Tabla($dst, $src, [string]$ruta) {
+  foreach ($k in $src.Keys) {
+    if ($dst.Contains($k) -and $dst[$k] -is [Collections.IDictionary] -and $src[$k] -is [Collections.IDictionary]) { Merge-Tabla $dst[$k] $src[$k] "$ruta/$k" }
+    elseif ($dst.Contains($k) -and (ConvertTo-Json $dst[$k] -Compress) -ne (ConvertTo-Json $src[$k] -Compress)) { throw "Dos módulos cambian $ruta/$k con valores distintos" }
+    else { $dst[$k] = $src[$k] }
   }
+}
+$c = @{}
+foreach ($x in @($Modulos | ForEach-Object { $_ -split ',' } | Where-Object { $_ })) {
+  $e = Get-Content (Join-Path $T $x) -Raw | ConvertFrom-Json -AsHashtable
+  $e.Remove('modulo')
+  Merge-Tabla $c $e ''
 }
 foreach ($d in $stage, $tmp) { if (Test-Path $d) { Remove-Item $d -Recurse -Force }; New-Item -ItemType Directory -Force $d | Out-Null }
 $inv = [Globalization.CultureInfo]::InvariantCulture
@@ -110,31 +117,8 @@ if ($c.ini) {
     $sinUsar = @($mapKeys.Keys | Where-Object { -not $mapasUsados[$_] })
     if ($sinUsar) { "${dif}: mapas sin sección en esta dificultad (vanilla): $sinUsar" }
     $file = "${dif}Difficulty.ini"
-    $nd = if ($c.difficulties) { $c.difficulties[$dif] } else { $null }
-    if ($nd) {
-      # Dificultad propia: archivo nuevo con su etiqueta; las vanilla no se tocan.
-      $file = $nd.file
-      foreach ($s in $sections) {
-        if ($s.Name -eq 'Info') {
-          $s.Lines.Clear(); $s.Lines.Add('[Info]')
-          foreach ($k in 'DifficultyGameplayTag', 'DifficultyNameKey', 'DifficultySubtextKey', 'DifficultyDescriptionKey', 'DifficultyFlavorKey', 'DifficultyBackground', 'StackupLevel') {
-            $s.Lines.Add("$k = $($nd[$k])")
-          }
-          $s.Lines.Add('')
-        }
-        elseif ($s.Name -like 'InfoPlaystation') { $s.Lines.Clear() }
-        elseif ($s.Name -eq '/Script/GameplayTags.GameplayTagsList') {
-          $s.Lines.Clear(); $s.Lines.Add("[$($s.Name)]"); $s.Lines.Add("GameplayTagList=(Tag=`"$($nd.DifficultyGameplayTag)`",DevComment=`"`")"); $s.Lines.Add('')
-        }
-      }
-    }
     $out = foreach ($s in $sections) { $s.Lines }
     [IO.File]::WriteAllLines("$stage\$rel\$file", [string[]]$out, [Text.UTF8Encoding]::new($false))
-    if ($nd) {
-      # Copia suelta para instalar en <juego>\ReadyOrNot\Config\Difficulties (método probado por otros mods).
-      $loose = "$T\release\$PakName-INI\$rel"; New-Item -ItemType Directory -Force $loose | Out-Null
-      [IO.File]::WriteAllLines("$loose\$file", [string[]]$out, [Text.UTF8Encoding]::new($false))
-    }
   }
 }
 
@@ -189,8 +173,25 @@ function Get-Node($exp, [string]$path, [switch]$Create, $val) {
   $node
 }
 
+# Caché: build-all.ps1 compila muchas combinaciones con los mismos assets. Un asset con los mismos cambios
+# y el mismo original vanilla da siempre el mismo resultado, así que se convierte una sola vez.
+function ConvertTo-Canonico($v) {
+  if ($v -is [Collections.IDictionary]) { $o = [ordered]@{}; foreach ($k in ($v.Keys | Sort-Object)) { $o[$k] = ConvertTo-Canonico $v[$k] }; return $o }
+  return $v
+}
+$cache = "$T\work\build\_cache"
 foreach ($asset in $c.assets.Keys) {
   $name = Split-Path $asset -Leaf; $src = "$base\$($asset.Replace('/', '\')).uasset"
+  $out = "$stage\$($asset.Replace('/', '\')).uasset"
+  New-Item -ItemType Directory -Force (Split-Path $out) | Out-Null
+  $huella = "$asset|$(ConvertTo-Json (ConvertTo-Canonico $c.assets[$asset]) -Depth 20 -Compress)|" + (@($src, [IO.Path]::ChangeExtension($src, '.uexp')) | ForEach-Object { (Get-FileHash $_).Hash }) -join '|'
+  $clave = [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData([Text.Encoding]::UTF8.GetBytes($huella))).Substring(0, 16)
+  $guardado = "$cache\$clave"
+  if (Test-Path "$guardado\$name.uexp") {
+    Copy-Item "$guardado\$name.uasset", "$guardado\$name.uexp" (Split-Path $out)
+    "$name : sin cambios desde la última compilación (caché $clave)"
+    continue
+  }
   Invoke-UAssetGui tojson, $src, "$tmp\$name.json", VER_UE5_3, ReadyOrNot "$tmp\$name.json"
   $j = Get-Content "$tmp\$name.json" -Raw | ConvertFrom-Json -AsHashtable -Depth 100
   $want = @()
@@ -205,8 +206,6 @@ foreach ($asset in $c.assets.Keys) {
     }
   }
   $j | ConvertTo-Json -Depth 100 | Set-Content "$tmp\$name.mod.json" -Encoding utf8NoBOM
-  $out = "$stage\$($asset.Replace('/', '\')).uasset"
-  New-Item -ItemType Directory -Force (Split-Path $out) | Out-Null
   Invoke-UAssetGui fromjson, "$tmp\$name.mod.json", $out, ReadyOrNot $out
   # Verificación: releer el asset generado y comparar.
   Invoke-UAssetGui tojson, $out, "$tmp\$name.check.json", VER_UE5_3, ReadyOrNot "$tmp\$name.check.json"
@@ -216,6 +215,9 @@ foreach ($asset in $c.assets.Keys) {
     if ($null -eq $got -or [math]::Abs([double]$got - [double]$w[2]) -gt 1e-4) { throw "$name [$($w[0])] $($w[1]) = $got (esperado $($w[2]))" }
     "{0} [{1}] {2} = {3}" -f $name, $w[0], $w[1], $got
   }
+  # Solo se guarda en caché lo que pasó la verificación.
+  New-Item -ItemType Directory -Force $guardado | Out-Null
+  Copy-Item ([IO.Path]::ChangeExtension($out, '.uasset')), ([IO.Path]::ChangeExtension($out, '.uexp')) $guardado
 }
 
 New-Item -ItemType Directory -Force "$T\release" | Out-Null

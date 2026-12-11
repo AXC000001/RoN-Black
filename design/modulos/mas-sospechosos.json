@@ -1,0 +1,10 @@
+{
+  "modulo": {
+    "flag": "MasSospechosos", "orden": 3, "recomendado": "No",
+    "nombre": "Suspects / Sospechosos",
+    "si": "More suspects / Mas sospechosos", "no": "Normal amount / Cantidad normal",
+    "descSi": "EN: Suspects x1.4 on every map (rounded). Meant for 4 or more players.\n\nES: Sospechosos x1.4 en cada mapa (redondeado). Pensado para 4 o mas jugadores.",
+    "descNo": "EN: Same number of suspects as the game. Recommended for 1-3 players.\n\nES: Misma cantidad de sospechosos que el juego. Recomendado para 1-3 jugadores."
+  },
+  "ini": { "all": { "MinSuspects*": "*1.4r", "MaxSuspects*": "*1.4r" } }
+}

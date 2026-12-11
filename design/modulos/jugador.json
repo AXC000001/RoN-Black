@@ -1,0 +1,14 @@
+{
+  "modulo": {
+    "flag": "Jugador", "orden": 1, "recomendado": "No",
+    "nombre": "Player / Jugador",
+    "si": "RoN Black player values / Valores de RoN Black", "no": "Vanilla player / Jugador vanilla",
+    "descSi": "EN: More health, a cap on damage per hit (meant to stop one-shot deaths, not yet confirmed in game) and bandages per difficulty. Casual: 210 HP, cap 65, unlimited bandages. Standard: 210 HP, cap 100, 6 bandages. Hard: 200 HP, cap 120, 4 bandages.\n\nES: Mas vida, un limite de dano por golpe (pensado para evitar muertes de un tiro, aun sin confirmar en partida) y vendas por dificultad. Casual: 210 de vida, limite 65, vendas infinitas. Estandar: 210, limite 100, 6 vendas. Dificil: 200, limite 120, 4 vendas.",
+    "descNo": "EN: Keeps the game's player health, damage and bandages.\n\nES: Mantiene la vida, el dano y las vendas del juego."
+  },
+  "ini": {
+    "Casual": { "PlayerHealth": "210.0", "DamageCap": "65.0", "Bandages": "-1" },
+    "Standard": { "PlayerHealth": "210.0", "DamageCap": "100.0", "Bandages": "6" },
+    "Hard": { "PlayerHealth": "200.0", "DamageCap": "120.0", "Bandages": "4" }
+  }
+}

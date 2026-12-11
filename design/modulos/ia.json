@@ -1,4 +1,5 @@
 {
+  "modulo": { "obligatorio": true },
   "ini": {
     "all": {
       "SwatHealth": "250.0",
@@ -16,66 +17,25 @@
       "PerpetualCoverFireTime": "25.0"
     },
     "Casual": {
-      "PlayerHealth": "210.0",
-      "DamageCap": "65.0",
-      "Bandages": "-1",
       "SwatSightStimulusReactionTime": "0.07",
       "SwatAccuracy": "2.4",
-      "SWATRequiredTimeSpentOnTarget": "0.03",
+      "SWATRequiredTimeSpentOnTarget": "0.05",
       "SuspectSoundStimulusReactionTime": "0.2",
       "SuspectGlobalFlankCooldown": "(X=18.0,Y=24.0)"
     },
     "Standard": {
-      "PlayerHealth": "210.0",
-      "DamageCap": "100.0",
-      "Bandages": "6",
       "SwatSightStimulusReactionTime": "0.07",
       "SwatAccuracy": "2.7",
-      "SWATRequiredTimeSpentOnTarget": "0.04",
+      "SWATRequiredTimeSpentOnTarget": "0.05",
       "SuspectSoundStimulusReactionTime": "0.15",
       "SuspectGlobalFlankCooldown": "(X=10.0,Y=15.0)"
     },
     "Hard": {
-      "PlayerHealth": "200.0",
-      "DamageCap": "120.0",
-      "Bandages": "4",
       "SwatSightStimulusReactionTime": "0.08",
       "SwatAccuracy": "3.0",
-      "SWATRequiredTimeSpentOnTarget": "0.04",
+      "SWATRequiredTimeSpentOnTarget": "0.05",
       "SuspectSoundStimulusReactionTime": "0.12",
       "SuspectGlobalFlankCooldown": "(X=8.0,Y=12.0)"
-    }
-  },
-  "difficulties": {
-    "Casual": {
-      "file": "RoNBlack1CasualDifficulty.ini",
-      "DifficultyGameplayTag": "Difficulty.RoNBlack1Casual",
-      "DifficultyNameKey": "CASUAL+",
-      "DifficultySubtextKey": "RoN Black - smarter AI, forgiving damage.",
-      "DifficultyDescriptionKey": "More health, low damage per hit and unlimited bandages. Learn how the new AI fights.",
-      "DifficultyFlavorKey": "Learn the new AI.",
-      "DifficultyBackground": "\"/Game/ReadyOrNot/UI/Menu/Difficulty/RoN_UI_Difficulty_Easy.RoN_UI_Difficulty_Easy\"",
-      "StackupLevel": "Default"
-    },
-    "Standard": {
-      "file": "RoNBlack2StandardDifficulty.ini",
-      "DifficultyGameplayTag": "Difficulty.RoNBlack2Standard",
-      "DifficultyNameKey": "STANDARD+",
-      "DifficultySubtextKey": "RoN Black - smarter AI, balanced damage.",
-      "DifficultyDescriptionKey": "The intended experience: suspects with per-map personalities, tactical cover and a sharper SWAT team.",
-      "DifficultyFlavorKey": "Every map, a different enemy.",
-      "DifficultyBackground": "\"/Game/ReadyOrNot/UI/Menu/Difficulty/RoN_UI_Difficulty_Medium.RoN_UI_Difficulty_Medium\"",
-      "StackupLevel": "Default"
-    },
-    "Hard": {
-      "file": "RoNBlack3HardDifficulty.ini",
-      "DifficultyGameplayTag": "Difficulty.RoNBlack3Hard",
-      "DifficultyNameKey": "HARD+",
-      "DifficultySubtextKey": "RoN Black - smarter AI, punishing damage.",
-      "DifficultyDescriptionKey": "Two rifle hits drop you and bandages are scarce.",
-      "DifficultyFlavorKey": "No second chances.",
-      "DifficultyBackground": "\"/Game/ReadyOrNot/UI/Menu/Difficulty/RoN_UI_Difficulty_Hard.RoN_UI_Difficulty_Hard\"",
-      "StackupLevel": "Default"
     }
   },
   "profiles": {

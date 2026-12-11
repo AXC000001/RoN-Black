@@ -19,7 +19,7 @@ tools/RE-UE4SS/
 tools/rust/
 tools/tmp/
 
-# --- Compilación (RoN Black Plus en C++, cuando llegue) ---
+# --- Compilación de RoN Black Plus (C++) ---
 build/
 out/
 *.pdb

@@ -8,13 +8,13 @@
    - UAssetGUI v1.1.0 → `tools\UAssetGUI\UAssetGUI.exe` (github.com/atenfyr/UAssetGUI). Requiere el .NET 8 Desktop Runtime.
    - UE4SS (solo para generar mappings o probar) → `tools\UE4SS\` (github.com/UE4SS-RE/RE-UE4SS)
 3. Regenerar el `.usmap` del juego con UE4SS (mod AutoUsmap) y copiarlo a `%LOCALAPPDATA%\UAssetGUI\Mappings\ReadyOrNot.usmap` y a `work\ReadyOrNot.usmap`.
-4. Extraer los archivos vanilla que usa el mod (las 3 INI de dificultad y cada asset de `design\cambios*.json`) a `work\base_actual\`:
+4. Extraer los archivos vanilla que usa el mod (las 3 INI de dificultad y cada asset de `design\modulos\*.json`) a `work\base_actual\`:
    `pwsh -File tools\scripts\extraer-base.ps1 -Juego "<carpeta de Ready Or Not>"`
-5. Compilar todo (8 combinaciones de variantes + colisión): `pwsh -File tools\scripts\build-all.ps1`. O por partes:
-   - `pwsh -File tools\scripts\build.ps1` → `release\pakchunk99-Mods_RoNBlack_P.pak` (+ las INI sueltas en `release\pakchunk99-Mods_RoNBlack_P-INI\`)
-   - `pwsh -File tools\scripts\build.ps1 -Cambios design\cambios-colision15.json -PakName pakchunk9999-Mods_RoNBlack_ColisionSWAT15_P` → pak opcional de colisión
-6. Instalador: `pwsh -File tools\scripts\build-fomod.ps1 -Version 0.1.0` genera `dist\RoN-Black-0.1.0.zip` (FOMOD para Vortex / Mod Organizer 2).
-7. El diseño completo del mod está en `design\DISENO.md`; los valores, en `design\cambios.json`.
+5. Compilar todo (un pak por cada combinación de módulos opcionales; con 5 módulos, 32 paks): `pwsh -File tools\scripts\build-all.ps1`. Los assets ya convertidos se guardan en `work\build\_cache`, así que solo la primera vez tarda. Para un solo pak:
+   - `pwsh -File tools\scripts\build.ps1` → `release\pakchunk99-Mods_RoNBlack_P.pak` (solo la IA)
+   - `pwsh -File tools\scripts\build.ps1 -Modulos design\modulos\ia.json,design\modulos\jugador.json -PakName pakchunk99-Mods_RoNBlack_Jugador_P` → IA + jugador
+6. Instalador: `pwsh -File tools\scripts\build-fomod.ps1 -Version 0.2.0` genera `dist\RoN-Black-0.2.0.zip` (FOMOD para Vortex / Mod Organizer 2).
+7. El diseño completo del mod está en `design\DISENO.md`; los valores, en `design\modulos\` (un archivo por módulo).
 8. **Para modificar el mod** (cambiar valores, agregar assets o funciones de Plus), ver [`MODDING.md`](MODDING.md).
 
 # RoN Black Plus (C++, opcional)

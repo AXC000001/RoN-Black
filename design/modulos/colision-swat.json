@@ -1,0 +1,14 @@
+{
+  "modulo": {
+    "flag": "ColisionSWAT", "orden": 5, "recomendado": "Si",
+    "nombre": "SWAT collision / Colision SWAT",
+    "si": "Slimmer / Reducida", "no": "Vanilla",
+    "descSi": "EN: Your SWAT team blocks doorways less (capsule radius 20 -> 15).\n\nES: Tus SWAT estorban menos en las puertas (radio 20 -> 15).",
+    "descNo": "EN: Keeps the game's SWAT collision.\n\nES: Mantiene la colision SWAT del juego."
+  },
+  "assets": {
+    "ReadyOrNot/Content/Blueprints/Characters/AI/CyberneticsSwat_V2": {
+      "CollisionCylinder": { "CapsuleRadius": 15.0 }
+    }
+  }
+}

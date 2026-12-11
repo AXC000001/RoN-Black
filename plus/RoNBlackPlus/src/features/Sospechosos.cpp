@@ -4,6 +4,7 @@
 // propio juego (Surrender) para que la animación termine y se le pueda arrestar.
 // Nunca toca rendiciones falsas: solo actúa si el juego dice que el personaje coopera de verdad (IsComplying).
 
+#include <string>
 #include <unordered_map>
 
 #include "../Config.hpp"
@@ -27,6 +28,7 @@ namespace RoNBlack
         UFunction* m_rendido_desde = nullptr; // ReadyOrNotCharacter:IsSurrenderedFor(Seconds)
         Enfriamiento m_espera;
         std::unordered_map<UObject*, int> m_intentos;
+        std::unordered_map<UObject*, StringType> m_motivo; // diagnóstico: por qué un rendido largo no cuenta como atascado
         float m_reloj = 0.0f;
 
     public:
@@ -64,6 +66,7 @@ namespace RoNBlack
         {
             m_espera.limpiar();
             m_intentos.clear();
+            m_motivo.clear();
             m_reloj = 0.0f;
         }
 
@@ -72,15 +75,26 @@ namespace RoNBlack
         {
             Juego::Llamada l(m_rendido_desde);
             if (!l || !l.poner(STR("Seconds"), config().atascadosSegundos) || !l.ejecutar(o) || !l.retorno<bool>().value_or(false)) return false;
-            if (Juego::llamar_bool(o, STR("IsDeadOrUnconscious")).value_or(true)) return false;
-            if (Juego::llamar_bool(o, STR("IsArrested")).value_or(true)) return false;
-            if (Juego::llamar_bool(o, STR("IsBeingArrested")).value_or(true)) return false;
-            if (!Juego::llamar_bool(o, STR("IsComplying")).value_or(false)) return false; // nada de rendiciones falsas
-            if (Juego::llamar_bool(o, STR("IsExitingSurrender")).value_or(true)) return false;
+            const CharType* motivo = nullptr;
+            if (Juego::llamar_bool(o, STR("IsDeadOrUnconscious")).value_or(true)) motivo = STR("caido");
+            else if (Juego::llamar_bool(o, STR("IsArrested")).value_or(true)) motivo = STR("ya arrestado");
+            else if (Juego::llamar_bool(o, STR("IsBeingArrested")).value_or(true)) motivo = STR("lo estan esposando");
+            else if (!Juego::llamar_bool(o, STR("IsComplying")).value_or(false)) motivo = STR("no coopera (IsComplying no)"); // nada de rendiciones falsas
+            else if (Juego::llamar_bool(o, STR("IsExitingSurrender")).value_or(true)) motivo = STR("saliendo de la rendicion");
 
             const bool animacion_completa = Juego::llamar_bool(o, STR("IsSurrenderComplete")).value_or(true);
             const bool esposable = Juego::llamar_bool(o, STR("CanArrest")).value_or(true);
-            return !animacion_completa || !esposable;
+            if (!motivo && animacion_completa && esposable) motivo = STR("normal: animacion completa y esposable");
+
+            // Solo se escribe cuando cambia, para saber en partida por qué nunca se activa.
+            const StringType texto = motivo ? StringType(motivo) : StringType(STR("ATASCADO"));
+            if (auto& anterior = m_motivo[o]; anterior != texto)
+            {
+                Log::detalle(STR("Atascados: {} rendido mas de {:.0f} s: {} (animacion completa {}, CanArrest {})"), o->GetName(),
+                             config().atascadosSegundos, texto, animacion_completa ? STR("si") : STR("no"), esposable ? STR("si") : STR("no"));
+                anterior = texto;
+            }
+            return motivo == nullptr;
         }
     };
 
