@@ -92,8 +92,8 @@ namespace RoNBlack
                 if (!l || !l.poner_vector(STR("InLocation"), punto) || !l.poner(STR("InTime"), kMirarSegundos) || !l.ejecutar(combate)) continue;
                 m_espera.esperar(pj, kMirarSegundos);
                 pendiente = true;
-                Log::detalle(STR("Punto de avance: {} caminaba de espaldas, mira hacia delante (efectivas hasta ahora: {} de {})"), pj->GetName(),
-                             m_aciertos, m_aciertos + m_fallos);
+                Log::detalle(STR("Punto de avance: {} caminaba de espaldas, mira hacia delante (actividad {}; efectivas hasta ahora: {} de {})"), pj->GetName(),
+                             Escuadra::actividad(m).empty() ? StringType(STR("ninguna")) : Escuadra::actividad(m), m_aciertos, m_aciertos + m_fallos);
             }
         }
 

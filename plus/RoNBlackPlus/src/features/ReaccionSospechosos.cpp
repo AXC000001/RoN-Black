@@ -11,6 +11,7 @@
 
 #include <array>
 #include <cstdint>
+#include <cwctype>
 #include <string>
 #include <unordered_map>
 #include <vector>
@@ -47,14 +48,23 @@ namespace RoNBlack
         }
 
         // "RoN_Meth_Apartments_Core" -> Improvisados. Gana el nombre más largo que encaje ("Meth_Apartments" antes que "Meth").
+        // ¿"texto" empieza por "prefijo", sin distinguir mayúsculas? (el juego mezcla "RoN_" y "Ron_", p. ej. Ron_Agency)
+        auto empieza(StringViewType texto, StringViewType prefijo) -> bool
+        {
+            if (texto.size() < prefijo.size()) return false;
+            for (size_t i = 0; i < prefijo.size(); ++i)
+                if (std::towlower(static_cast<wint_t>(texto[i])) != std::towlower(static_cast<wint_t>(prefijo[i]))) return false;
+            return true;
+        }
+
         auto perfil_de(StringViewType nivel, bool& encontrado) -> Perfil
         {
-            if (nivel.starts_with(STR("RoN_"))) nivel.remove_prefix(4);
+            if (empieza(nivel, STR("RoN_"))) nivel.remove_prefix(4);
             const MapaPerfil* mejor = nullptr;
             for (auto& m : kMapas)
             {
                 const StringViewType nombre{m.mapa};
-                if (!nivel.starts_with(nombre) || (nivel.size() > nombre.size() && nivel[nombre.size()] != STR('_'))) continue;
+                if (!empieza(nivel, nombre) || (nivel.size() > nombre.size() && nivel[nombre.size()] != STR('_'))) continue;
                 if (!mejor || nombre.size() > StringViewType{mejor->mapa}.size()) mejor = &m;
             }
             encontrado = mejor != nullptr;
@@ -204,7 +214,8 @@ namespace RoNBlack
             if (Juego::llamar_bool(o, STR("IsCivilian")).value_or(true)) return false;
             if (!Escuadra::es_amenaza(o)) return false; // caído, rendido o arrestado
             if (Juego::llamar_bool(o, STR("IsTakingHostage")).value_or(true)) return false; // el captor no suelta al rehén
-            return true;
+            // Al caer o morir, el juego le quita el controlador un poco antes de marcarlo como caído.
+            return controlador(o) != nullptr;
         }
 
         auto leer_perfil(UObject* contexto) -> void
@@ -247,7 +258,8 @@ namespace RoNBlack
                 if (!es_sospechoso_activo(o))
                 {
                     // Se rindió, cayó o tomó un rehén mientras tanto: ya no hay nada que hacer ni comprobar.
-                    const CharType* por = Juego::llamar_bool(o, STR("IsDeadOrUnconscious")).value_or(false)       ? STR("cayo")
+                    const CharType* por = !controlador(o)                                                         ? STR("perdio el control (cayendo o muriendo)")
+                                          : Juego::llamar_bool(o, STR("IsDeadOrUnconscious")).value_or(false)     ? STR("cayo")
                                           : Juego::llamar_bool(o, STR("IsArrestedOrSurrendered")).value_or(false) ? STR("se rindio")
                                           : Juego::llamar_bool(o, STR("IsTakingHostage")).value_or(false)         ? STR("tomo un rehen")
                                                                                                                     : STR("dejo de ser amenaza");

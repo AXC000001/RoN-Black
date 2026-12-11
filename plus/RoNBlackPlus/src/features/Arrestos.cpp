@@ -60,7 +60,7 @@ namespace RoNBlack
         auto orden_del_jugador(const StringType& act) -> bool
         {
             if (act.empty()) return false;
-            for (const CharType* nuestra : {STR("ArrestTarget"), STR("CollectEvidence"), STR("Report"), STR("MoveTo"), STR("FallIn"), STR("Fallin")})
+            for (const CharType* nuestra : {STR("ArrestTarget"), STR("CollectEvidence"), STR("Report"), STR("MoveTo"), STR("FallIn"), STR("Fallin"), STR("ReloadSafely")})
                 if (act.find(nuestra) != StringType::npos) return false;
             return true;
         }
