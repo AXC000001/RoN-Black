@@ -66,7 +66,7 @@ Los valores entre paréntesis son los del juego vanilla; "1358" indica el valor 
 | `SwatSightStimulusReactionTime` | 0.07 | 0.07 | 0.08 | 0.1 | Reaccionan un poco antes al ver una amenaza. |
 | `SwatAccuracy` (grados, menor = mejor) | **2.4** | **2.7** | **3.0** | 3.2 / 3.5 / 3.2 | Mejor puntería. En Hard ayudan menos, para que el reto sea tuyo. |
 | `SWATRequiredTimeSpentOnTarget` | 0.05 | 0.05 | 0.05 | 0.03 / 0.05 / 0.05 | Igual que vanilla en Standard y Hard. Era 0.03-0.04, pero con frames más largos que ese tiempo (menos de ~30 FPS) el SWAT disparaba pese al bloqueo de "inocente en la línea de tiro" de Plus (comprobado en partida a 28 FPS, 2026-12-11). Con 0.05 el bloqueo aguanta hasta ~20 FPS. |
-| `SwatTrackLastKnownPositionTime` | 12 | 12 | 12 | 5 | Vigilan más tiempo la última posición del sospechoso. |
+| `SwatTrackLastKnownPositionTime` | 7 | 7 | 7 | 5 | Vigilan más tiempo la última posición del sospechoso. |
 
 **Colisión (capsule de `CyberneticsSwat_V2`)**
 
@@ -113,7 +113,7 @@ Idea: los sospechosos se cubren más **y se mueven**. No acampan.
 | Mejora | Clave | Nuevo (vanilla) |
 |---|---|---|
 | Flanquean más seguido | `SuspectGlobalFlankCooldown` | Casual 18–24 s (25–30), Standard 10–15 s (15–20), Hard 8–12 s (10–15). Narcos y Club en Hard conservan su 5–10 s. |
-| Fuego de supresión mientras otro se mueve | `SuspectSuppressingFirechance` | **0.95** (0.8) |
+| Fuego de supresión mientras otro se mueve | `SuspectSuppressingFirechance` | **0.6** (0.8) |
 | No se quedan disparando eternamente desde la misma cobertura | `PerpetualCoverFireTime` | **25 s** (60 s) |
 | Huir según el perfil | `SuspectFleeChance` | Improvisados 0.7 · Criminales 0.5 · Profesionales 0.3 · Fanáticos 0.05 (todos 0.5) |
 
@@ -148,7 +148,7 @@ Cada módulo es un archivo en `design/modulos/`:
 
 **Estructura (decidida 2026-12-09):**
 - **RoN Black (núcleo):** solo paks + instalador FOMOD. Si un parche lo rompe, se regenera desde los archivos vanilla nuevos con `build-all.ps1`.
-- **RoN Black Plus (opcional):** UE4SS. Si un parche rompe UE4SS, solo se pierden los extras.
+- ~~RoN Black Plus (opcional, UE4SS)~~: descontinuado el 2026-12-11 (ver sección 6).
 ## 6. Técnica / optimización
 
 - **Las INI se generan por script:** se parte de la vanilla y se aplica una tabla de cambios (`design/modulos/*.json`). Así, cuando el juego se actualice, se regenera todo en un minuto, sin fusiones a mano.
@@ -209,21 +209,6 @@ Valores de los añadidos que entraron:
 - Más impacto del breaching y el C2 en la moral, si los ajustes de la INI lo permiten.
 - SWAT: disparan más cerca de compañeros sin bajar el arma (`LowReadyDistance`), y giran torso y piernas más rápido (`FocusTurnSpeed`, `RotationRate`).
 
-**RoN Black Plus (módulo opcional, requiere UE4SS, código propio escrito desde cero):**
-- Fase Lua: sin arrestos ni evidencia automáticos; recarga táctica en calma y volver al arma principal; el que va adelante mira al frente; no caminar de espaldas tras pasar una puerta; no atacar solo al que tiene un rehén; arreglo de sospechosos atascados con las manos arriba.
-- Fase C++: reacción rápida solo ante amenazas de frente y más lenta ante rendiciones falsas; disparar a lo expuesto y no a la cobertura; agacharse si les disparan por la espalda; paso lateral si no pueden devolver el fuego.
-- Fuera: recogida de armas por elemento (13) y buscar línea de tiro moviendo el cañón (3).
-
-**Reacción autónoma bajo fuego (Plus, fase C++; decidido 2026-12-09).** Los SWAT no esperan la orden de cubrirse:
-
-| Situación | Reacción |
-|---|---|
-| Ven al tirador y tienen línea de tiro | Disparar y agacharse |
-| Les disparan y no ven de dónde | Salir de la línea de fuego (paso lateral o cobertura más cercana) y mirar hacia el origen |
-| Les disparan por la espalda | Agacharse, girar y responder |
-| Herido (vida < 40%) | Retroceder a cobertura; otro responde |
-| Civiles o rehenes en la línea de tiro | No disparar; cubrirse |
-
-Referencia vista (no copiada): SWAT Unleashed solo reacciona estando quieto (girar, agacharse, aviso por radio) y se cubre solo por orden.
+**RoN Black Plus (descontinuado 2026-12-11):** existió un módulo C++ opcional para UE4SS que daba reacciones a los SWAT. Se retiró: chocaba con las órdenes del jugador y SWAT Unleashed ya cubre ese terreno. Para SWAT más listos se recomienda SWAT Unleashed junto a RoN Black. El código sigue en el historial de git.
 
 **Mod aparte:** RoN Black Recoil, en su propio repositorio (https://github.com/AXC000001/RoN-Black-Recoil). El retroceso para la IA se probó y se descartó.

@@ -2,6 +2,7 @@
 *.rar
 *.zip
 SWATUnleashedMod098/
+mods/
 work/mod_original/
 work/bundle/
 work/bundle_raw/
@@ -15,16 +16,9 @@ work/
 tools/repak/
 tools/UAssetGUI/
 tools/UE4SS/
-tools/RE-UE4SS/
-tools/rust/
 tools/tmp/
-
-# --- Compilación de RoN Black Plus (C++) ---
-build/
-out/
-*.pdb
-*.obj
-.vs/
+tools/ghidra/
+tools/jdk/
 
 # --- Port del mod 1358 (contiene valores de ArmedArmy): solo local ---
 tools/scripts/port.ps1

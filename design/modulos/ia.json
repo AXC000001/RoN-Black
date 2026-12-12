@@ -3,7 +3,7 @@
   "ini": {
     "all": {
       "SwatHealth": "250.0",
-      "SwatTrackLastKnownPositionTime": "12.0",
+      "SwatTrackLastKnownPositionTime": "7.0",
       "SuspectTrackLastKnownPositionTime": "*0.5",
       "SuspectAccuracyLostPerMeterSecond": "*1.5",
       "BombTimer": "*1.25",
@@ -13,7 +13,7 @@
       "C2DetonateMorale.Damage": "*1.25",
       "BreachingShotgunMorale.Damage": "*1.25",
       "BatteringRamMorale.Damage": "*1.25",
-      "SuspectSuppressingFirechance": "0.95",
+      "SuspectSuppressingFirechance": "0.6",
       "PerpetualCoverFireTime": "25.0"
     },
     "Casual": {
