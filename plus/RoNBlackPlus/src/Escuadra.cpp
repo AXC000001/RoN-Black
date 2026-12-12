@@ -20,7 +20,6 @@ namespace RoNBlack::Escuadra
         float g_refresco = 0.0f;
         FWeakObjectPtr g_mundo;      // mundo de los personajes en la última búsqueda
         bool g_mundo_nuevo = false;  // cambió desde la última consulta
-        bool g_orden_en_curso = false; // algún agente cumple una orden (despejar, apilarse, moverse...)
 
         auto es_seguir(const StringType& clase) -> bool
         {
@@ -76,12 +75,11 @@ namespace RoNBlack::Escuadra
         return act ? act->GetClassPrivate()->GetName() : StringType{};
     }
 
-    // Sin actividad propia solo cuenta como "siguiendo" si nadie del equipo cumple una orden: durante una orden de
+    // Solo cuenta como "siguiendo" la actividad de seguir al jugador. Sin actividad NO cuenta: durante una orden de
     // equipo (p. ej. TeamBreachAndClear) los agentes que esperan su turno o cambian de paso salen sin actividad.
     auto siguiendo(const Miembro& m) -> bool
     {
-        const auto clase = actividad(m);
-        return clase.empty() ? !g_orden_en_curso : es_seguir(clase);
+        return es_seguir(actividad(m));
     }
 
     auto actualizar(float dt) -> void
@@ -93,15 +91,11 @@ namespace RoNBlack::Escuadra
             g_refresco = kRefrescoLista;
         }
 
-        g_orden_en_curso = false;
         for (auto& m : g_miembros)
         {
             UObject* pj = m.personaje.Get();
             UObject* ctrl = m.controlador.Get();
             if (!pj || !ctrl) continue;
-
-            if (!g_orden_en_curso)
-                if (const auto clase = actividad(m); !clase.empty() && !es_seguir(clase)) g_orden_en_curso = true;
 
             bool amenaza = es_amenaza(Juego::llamar_objeto(ctrl, STR("GetTrackedTarget")));
             if (!amenaza)
@@ -116,7 +110,6 @@ namespace RoNBlack::Escuadra
         g_miembros.clear();
         g_otros.clear();
         g_refresco = 0.0f;
-        g_orden_en_curso = false;
     }
 
     auto mundo_nuevo() -> bool { return std::exchange(g_mundo_nuevo, false); }

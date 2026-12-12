@@ -46,7 +46,7 @@ namespace RoNBlack
         float atascadosSegundos = 20.0f;
 
         // [PuntoAvance]
-        bool puntoActivo = true;              // el primero mira al frente; nadie camina de espaldas tras una puerta
+        bool puntoActivo = false;             // apagado: caminar de espaldas cubre la retaguardia (flanqueos)
         bool sospechososActivo = true;        // prototipo: los sospechosos reaccionan al impacto según el perfil del mapa
 
         static auto cargar(const std::filesystem::path& archivo) -> Config;

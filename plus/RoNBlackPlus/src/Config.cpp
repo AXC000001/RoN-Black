@@ -166,7 +166,7 @@ namespace RoNBlack
              "Activo = " << b(atascadosActivo) << "\n"
              "Segundos = " << atascadosSegundos << "\n\n"
              "[PuntoAvance]\n"
-             "; El primero de la fila mira al frente; nadie camina de espaldas tras cruzar una puerta.\n"
+             "; Apagado por defecto: al seguirte, caminar de espaldas cubre la retaguardia. 1 = obligarlos a mirar al frente.\n"
              "Activo = " << b(puntoActivo) << "\n"
              "\n[ReaccionSospechosos]\n"
              "; Prototipo: los sospechosos reaccionan al impacto segun el perfil del mapa (huir, cubrirse, flanquear o avanzar).\n"

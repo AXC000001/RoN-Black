@@ -4,6 +4,7 @@
 //
 // Solo actúa si:
 //  - el equipo lleva unos segundos sin amenaza (nadie armado sin rendirse a la vista, sin balazos),
+//  - no hay sospechosos activos cerca del objetivo, aunque no se vean (habitación sin despejar),
 //  - no hay una orden del jugador en cola,
 //  - los SWAT solo te están siguiendo (no los saca de un "mantener posición", apilarse, cubrir, etc.),
 //  - la orden anterior ya terminó.
@@ -11,6 +12,7 @@
 #include <array>
 #include <format>
 #include <optional>
+#include <set>
 #include <limits>
 #include <map>
 #include <string>
@@ -41,6 +43,7 @@ namespace RoNBlack
         constexpr float kEquipoQuieto = 12.0f;    // si el equipo vuelve a solo seguirte este tiempo sin terminar, la orden se perdió
         constexpr float kTiempoMaximo = 90.0f;    // límite absoluto de una orden, por si el equipo se queda trabado
         constexpr float kOlvidoFallido = 20.0f;   // un objetivo cuya orden se perdió no se vuelve a pedir en este tiempo
+        constexpr double kZonaPeligro = 12.0;     // m: sin sospechosos activos a menos de esto del objetivo
         constexpr float kRefrescoEvidencia = 4.0f; // segundos entre búsquedas de evidencia
 
         auto si_no(std::optional<bool> v) -> const CharType* { return !v ? STR("?") : *v ? STR("si") : STR("no"); }
@@ -118,6 +121,7 @@ namespace RoNBlack
         // y distancia mínima del equipo al objetivo.
         std::map<StringType, int> m_actividades;
         double m_dist_min = 0.0;
+        std::set<UObject*> m_aviso_peligro; // objetivos ya anotados en el log con peligro cerca
 
     public:
         auto nombre() const -> const CharType* override { return STR("Arrestos y evidencia"); }
@@ -215,6 +219,7 @@ namespace RoNBlack
             m_biblioteca = FWeakObjectPtr();
             m_evidencias.clear();
             m_evidencia_hasta = 0.0f;
+            m_aviso_peligro.clear();
         }
 
     private:
@@ -327,8 +332,27 @@ namespace RoNBlack
             UObject* mejor = nullptr;
             double dmejor = radio;
 
+            // Sospechosos que aún pueden disparar (también captores): no se manda a nadie cerca de ellos, aunque el
+            // equipo no los vea. Visto en partida: esposar junto a una habitación sin despejar acabó en un SWAT muerto.
+            std::vector<Juego::Vec> peligros;
+            for (auto& w : Escuadra::otros())
+            {
+                UObject* o = w.Get();
+                if (!o || Juego::llamar_bool(o, STR("IsCivilian")).value_or(true) || !Escuadra::es_amenaza(o)) continue;
+                if (Juego::llamar_bool(o, STR("CanArrest")).value_or(false)) continue; // rendido o herido: se puede esposar, no es peligro
+                if (auto p = Juego::posicion(o)) peligros.push_back(*p);
+            }
+
             auto considerar = [&](UObject* o) {
                 if (auto it = m_fallidos.find(o); it != m_fallidos.end() && m_total < it->second) return;
+                if (auto po = Juego::posicion(o))
+                    for (const auto& p : peligros)
+                        if (const double dp = Juego::distancia_m(*po, p); dp < kZonaPeligro)
+                        {
+                            if (m_aviso_peligro.insert(o).second)
+                                Log::detalle(STR("Arrestos: {} tiene un sospechoso activo a {:.1f} m, se espera a que despejes"), o->GetName(), dp);
+                            return;
+                        }
                 double d = distancia_al_equipo(o);
                 if (d <= dmejor)
                 {

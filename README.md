@@ -77,7 +77,7 @@ RoN Black works on its own. Plus only adds to it.
 | **Line of fire** | Hold fire if a civilian, hostage or surrendered suspect is in the way. |
 | **Hostage-takers** | An officer alone takes cover instead of rushing them. |
 | **Stuck suspects** | Fixes suspects left with their hands up who never finish surrendering. |
-| **No walking backwards** | The officer in front faces forward, even when you walk among them. |
+| **No walking backwards** | Off by default: walking backwards while following covers the rear. Can be turned on in `config.ini`. |
 
 Plus also has a **prototype** for suspects: when hit, they react after a short delay according to the map's personality (improvised flee, criminals take cover, professionals take cover and then flank, fanatics push). It is still being tested.
 
@@ -195,7 +195,7 @@ The full design, with every value and the reason behind it, is in [`design/DISEN
 - **Recarga táctica** en calma y **vuelta al arma principal** después de usar la pistola.
 - **Reacción bajo fuego:** se agachan y responden, salen de la línea de fuego, giran si les disparan por la espalda y se retiran heridos.
 - No disparan con un civil, rehén o rendido en la línea de tiro, y no enfrentan solos a quien tiene un rehén.
-- Arregla sospechosos atascados con las manos arriba, y nadie camina de espaldas.
+- Arregla sospechosos atascados con las manos arriba. "No caminar de espaldas" viene apagado: así cubren la retaguardia.
 - **Prototipo:** los sospechosos reaccionan al recibir un impacto según la personalidad del mapa. Aún en pruebas.
 - Todo se apaga desde `config.ini`. Si SWAT Unleashed está activo, Plus apaga sus funciones de SWAT y los arrestos asistidos.
 

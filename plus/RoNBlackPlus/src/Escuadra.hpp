@@ -36,7 +36,7 @@ namespace RoNBlack::Escuadra
     // Nombre de la clase de la actividad actual del SWAT ("" si no tiene ninguna).
     auto actividad(const Miembro& m) -> RC::StringType;
 
-    // ¿El SWAT solo te está siguiendo (o sin actividad)? Fuera de eso no se le interrumpe.
+    // ¿El SWAT solo te está siguiendo (TeamFallin)? Fuera de eso no se le interrumpe.
     auto siguiendo(const Miembro& m) -> bool;
 
     // ¿Este personaje sigue siendo una amenaza? (vivo, sin rendirse ni estar arrestado)

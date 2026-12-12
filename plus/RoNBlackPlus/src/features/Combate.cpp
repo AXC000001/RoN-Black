@@ -181,6 +181,45 @@ namespace RoNBlack
         Vigilancia m_vigilancia;
         std::unordered_map<UObject*, Estado> m_estado;
 
+        // Diagnóstico: ¿el SWAT que ve a su tirador le dispara? Se compara su cargador al ser herido y poco después.
+        struct Respuesta
+        {
+            FWeakObjectPtr pj, arma;
+            float municion = 0.0f;
+            float queda = 0.0f;
+        };
+        std::vector<Respuesta> m_respuestas;
+        static constexpr float kRevisarRespuesta = 2.0f;
+        static auto porcentaje(float v) -> float { return v >= 0.0f && v <= 1.0f ? v * 100.0f : v; } // el juego lo da en 0-1
+
+        auto anotar_respuesta(UObject* pj) -> void
+        {
+            for (auto& r : m_respuestas)
+                if (r.pj.Get() == pj) return; // ya se está midiendo
+            UObject* arma = Juego::llamar_objeto(pj, STR("GetEquippedWeapon"));
+            if (auto v = Juego::llamar_float(arma, STR("GetCurrentAmmoPercentage")))
+                m_respuestas.push_back({FWeakObjectPtr(pj), FWeakObjectPtr(arma), *v, kRevisarRespuesta});
+        }
+
+        auto revisar_respuestas(float dt) -> void
+        {
+            std::erase_if(m_respuestas, [dt](Respuesta& r) {
+                UObject* pj = r.pj.Get();
+                const bool muerto = !pj || Juego::llamar_bool(pj, STR("IsDeadOrUnconscious")).value_or(true);
+                r.queda -= dt;
+                if (r.queda > 0.0f && !muerto) return false;
+                const auto ahora = Juego::llamar_float(r.arma.Get(), STR("GetCurrentAmmoPercentage"));
+                const CharType* que = !ahora ? STR("no se pudo leer su cargador")
+                                    : *ahora < r.municion - 0.01f ? STR("SI disparo")
+                                    : *ahora > r.municion + 0.01f ? STR("recargo, no disparo")
+                                                                   : STR("NO disparo");
+                Log::detalle(STR("Bajo fuego: {} a los {:.1f} s de ver a su tirador{}: {} (cargador {:.0f}% -> {:.0f}%)"),
+                             pj ? pj->GetName() : StringType(STR("(SWAT)")), kRevisarRespuesta - std::max(r.queda, 0.0f),
+                             muerto ? STR(", ya caido") : STR(""), que, porcentaje(r.municion), porcentaje(ahora.value_or(-1.0f)));
+                return true;
+            });
+        }
+
     public:
         auto nombre() const -> const CharType* override { return STR("Reaccion bajo fuego"); }
         auto activa_en_config() const -> bool override { return config().reaccionActiva; }
@@ -194,6 +233,7 @@ namespace RoNBlack
         {
             m_espera.avanzar(dt);
             m_vigilancia.avanzar(dt);
+            revisar_respuestas(dt);
             for (auto& m : Escuadra::miembros())
             {
                 UObject* pj = m.personaje.Get();
@@ -235,6 +275,7 @@ namespace RoNBlack
             m_espera.limpiar();
             m_vigilancia.limpiar();
             m_estado.clear();
+            m_respuestas.clear();
         }
 
     private:
@@ -311,6 +352,7 @@ namespace RoNBlack
                 // Lo ve y le responde: agacharse para ofrecer menos blanco.
                 const bool agacho = !e.agachado_por_nosotros && agachar(pj, true);
                 if (agacho) e.agachado_por_nosotros = true;
+                anotar_respuesta(pj);
                 Log::detalle(STR("Bajo fuego: {} ve a {} y responde{}"), pj->GetName(), tirador->GetName(), agacho ? STR(", se agacha") : STR(""));
                 return;
             }
